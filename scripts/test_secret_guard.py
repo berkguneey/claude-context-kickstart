@@ -270,9 +270,27 @@ def run_all() -> None:
     for cmd in ("sudo cat .env", "env FOO=1 cat .env", "nice -n 5 head .env", "command cat .env",
                 "git show HEAD:.env", "git diff -- .env", "git log -p -- .env", "xargs -a .env echo"):
         expect(f"wrapper or git read blocked: {cmd}", b(cmd), 2)
-    for cmd in ("rm .env", "ls -la .env", "mv .env .env.old", "touch .env", "docker run --env-file .env alpine true", "git status"):
+    for cmd in ("rm .env", "ls -la .env", "mv .env .env.old", "touch .env", "git status"):
         expect(f"non-reading command allowed: {cmd}", b(cmd), 0)
     expect("a wrapped git commit is checked", b(f"env GIT_TERMINAL_PROMPT=0 git -C {stage} commit -m x", repo), 2)
+
+    # fourth review round
+    expect("docker can mount or pass a secret file, so it is blocked", b("docker run --env-file .env alpine true"), 2)
+    expect("docker with a bind mount of .env is blocked", b("docker run -v $PWD/.env:/x busybox cat /x"), 2)
+    expect("git add --pathspec-from-file fails closed", b("git add --pathspec-from-file=list.txt"), 2)
+    expect("git add with a known flag still works", b("git add -A", bare) if False else b("git add -v ok.txt", bare), 0)
+    expect("Grep brace glob blocked", g(pattern="x", glob="*.{pem,key}"), 2)
+    expect("Grep bracket glob blocked", g(pattern="x", glob=".en[v]"), 2)
+    expect("Grep brace glob over source allowed", g(pattern="x", glob="*.{py,js}"), 0)
+    ep = tempfile.mkdtemp(prefix="guard-allow-")
+    expect("Claude may not edit the secret allow-list", run("Write", {"file_path": os.path.join(ep, ".kickstart", "secret-allow"), "content": "x"}, ep), 2)
+    outside = tempfile.mkdtemp(prefix="guard-out-")
+    Path(outside, "application.properties").write_text(f"spring.datasource.password={HUNTER}\n")
+    Path(ep, ".kickstart").mkdir()
+    Path(ep, ".kickstart", "secret-allow").write_text("application.properties\n")
+    expect("an allow-list entry does not cover the same name elsewhere", run("Read", {"file_path": os.path.join(outside, "application.properties")}, ep), 2)
+    expect("an all-caps literal password is not mistaken for a variable name", w("app.properties", "db.password=ABCD1234\n"), 2)
+    expect("an ALL_CAPS variable name is a placeholder", w("app.properties", "db.password=DB_PASSWORD\n"), 0)
 
     # ---- switches and robustness
     expect("KICKSTART_SECRET_GUARD=off disables it", run("Read", {"file_path": os.path.join(repo, ".env")}, repo, env={"KICKSTART_SECRET_GUARD": "off"}), 0)

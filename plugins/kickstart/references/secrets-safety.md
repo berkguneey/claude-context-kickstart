@@ -74,8 +74,8 @@ POSIX shell on Windows, and whether `python` works there, was not tested; check 
 on it.
 
 Not covered: commands that name a secret file are blocked unless the command cannot show its
-content (`rm`, `mv`, `ls`, `docker run --env-file` and a few more), so a legitimate use that is
-not on that list needs the off switch. Prefixes were checked against vendor documentation where
+content (`rm`, `mv`, `ls`, `touch` and a few more). A command that can pass a file to a program, such
+as `docker run --env-file .env`, is blocked, so a legitimate use needs the off switch. Prefixes were checked against vendor documentation where
 it exists: GitLab `glpat-` and Azure `AccountKey=` yes, npm `npm_` from a GitHub blog post
 only, Atlassian `ATATT3` from secondary sources only, Bitbucket `BBDC-` not found anywhere and
 so not matched.

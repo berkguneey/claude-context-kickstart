@@ -25,7 +25,7 @@ open, and nothing says so when the guard itself fails. This ADR widens the scope
   (wrappers, `git show`, interpreters) is a bypass.
 - Deny any command that names a secret file unless its head is on a small allowlist. Good: closes
   the class of bypasses and the message says why. Bad: harmless uses such as
-  `docker run --env-file .env` need the allowlist or the off switch.
+  `docker run --env-file .env` need the off switch.
 
 ## Decision outcome
 

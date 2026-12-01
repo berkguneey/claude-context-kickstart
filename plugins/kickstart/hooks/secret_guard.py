@@ -92,11 +92,12 @@ CONFIG_EXT = (".properties", ".yml", ".yaml", ".toml", ".ini", ".cfg", ".conf", 
 # password such as "MyPassword123x" through.
 PLACEHOLDER = re.compile(
     r"(?i)^(?:\[[^\]]*\]|<[^>]*>|\$\{[^}]*\}|\{\{[^}]*\}\}|\$[A-Z_]+|%[A-Za-z_]+%|\*+|x{3,}|\.{3,}|ENC\(.*\)"
-    r"|(?:your|my)[-_ ]?(?:db[-_ ]?)?(?:password|passwd|pass)|password|passwd|secret|changeme|change[-_]me|placeholder"
+    r"|(?:your|my)[-_ ]?(?:db[-_ ]?)?(?:password|passwd|pass)|password|passwd|changeme|change[-_]me|placeholder"
     r"|null|none|true|false|required)$")
 # An ALL_CAPS name is a reference to an environment variable, not a value. Case-sensitive on purpose
 # (the placeholder pattern above is case-insensitive and would swallow every short password).
-ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]{3,}$")
+# It needs an underscore (DB_PASSWORD): a bare all-caps value such as ABCD1234 is a password, not a name.
+ENV_NAME = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$")
 
 SECRET_FILE = re.compile(
     r"(?i)(?:^\.env(?:\..+)?$|\.pem$|\.key$|\.p12$|\.pfx$|\.jks$|\.keystore$|\.p8$|\.ovpn$|^id_(?:rsa|dsa|ecdsa|ed25519)$|"
@@ -109,8 +110,7 @@ MAX_SCAN_BYTES = 1_000_000
 # Commands that mention a file without being able to show its content. Anything else that names
 # a secret file is blocked: a denylist of readers misses every command nobody thought of.
 NON_READING = {"ls", "stat", "test", "[", "[[", "touch", "chmod", "chown", "chgrp", "rm", "mv", "mkdir", "rmdir",
-               "echo", "printf", "file", "basename", "dirname", "realpath", "readlink", "which", "true", "false",
-               "docker", "docker-compose", "podman", "dotenv", "direnv"}
+               "echo", "printf", "file", "basename", "dirname", "realpath", "readlink", "which", "true", "false"}
 WRAPPERS = {"env", "sudo", "doas", "nice", "command", "time", "exec", "nohup", "xargs", "stdbuf", "timeout", "builtin", "ionice"}
 READERS = {"cat", "less", "more", "head", "tail", "bat", "nl", "tac", "grep", "egrep", "rg", "sed",
            "awk", "strings", "xxd", "od", "hexdump", "base64", "source", ".", "cp", "scp", "curl"}
@@ -186,10 +186,25 @@ def is_secret_file(path: str) -> bool:
     return bool(SECRET_FILE.search(base)) and not SAFE_ENV.search(base)
 
 
+def expand_braces(pattern: str, depth: int = 0) -> list[str]:
+    m = re.search(r"\{([^{}]*)\}", pattern)
+    if not m or depth > 4:
+        return [pattern]
+    out = []
+    for alt in m.group(1).split(","):
+        out += expand_braces(pattern[:m.start()] + alt + pattern[m.end():], depth + 1)
+    return out[:64]
+
+
 def glob_names_secret_file(pattern: str) -> bool:
-    """A glob such as `**/.env*` or `*.pem` names secret files; a bare `*` or `*.py` does not."""
-    base = pattern.replace("\\", "/").split("/")[-1]
-    return is_secret_file(base.replace("*", "").replace("?", "")) or is_secret_file(base)
+    """A glob such as `**/.env*`, `*.pem`, `.en[v]` or `*.{pem,key}` names secret files; `*` or `*.py` do not."""
+    for candidate in expand_braces(pattern.replace("\\", "/")):
+        base = candidate.split("/")[-1]
+        plain = re.sub(r"\[(\^?)([^\]])[^\]]*\]", r"\2", base)  # a character class stands for its first character
+        for variant in (base, plain, plain.replace("*", "").replace("?", "")):
+            if is_secret_file(variant):
+                return True
+    return False
 
 
 # --------------------------------------------------------------------------
@@ -300,6 +315,8 @@ def strings_of(value, key: str = "", depth: int = 0) -> list[str]:
 
 def check_write(inp: dict, cwd: str) -> None:
     path = inp.get("file_path") or inp.get("notebook_path") or ""
+    if path.replace("\\", "/").endswith(".kickstart/secret-allow"):
+        block("allow-list", "the secret allow-list decides what the guard lets Claude read, so you edit it yourself, not Claude.", path)
     # Scan every string value (content, new_string, edits[], notebook new_source, ...) so that a
     # change to a tool's input schema cannot silently disable the guard. Paths and the text being
     # removed are skipped: deleting a secret must stay possible.
@@ -323,13 +340,14 @@ def allow_listed(path: str, cwd: str) -> bool:
         listing = os.path.join(cwd, ".kickstart", "secret-allow")
         if not os.path.isfile(listing):
             return False
+        root = os.path.realpath(cwd)
         target = os.path.realpath(path if os.path.isabs(path) else os.path.join(cwd, path))
         for line in open(listing, encoding="utf-8").read().splitlines():
             line = line.strip()
             if line and not line.startswith("#"):
-                if os.path.realpath(line if os.path.isabs(line) else os.path.join(cwd, line)) == target:
-                    return True
-                if os.path.realpath(os.path.join(os.path.dirname(target), line)) == target:
+                entry = os.path.realpath(line if os.path.isabs(line) else os.path.join(cwd, line))
+                # Entries resolve against the project root only, and must stay inside it.
+                if entry == target and os.path.commonpath([root, entry]) == root:
                     return True
     except Exception:  # noqa: BLE001
         pass
@@ -426,7 +444,8 @@ def check_variables(words: list[str], raw_part: str) -> None:
 
 
 GIT_ADD_FLAGS = {"-A", "--all", "-u", "--update", "-f", "--force", "-N", "--intent-to-add", "--no-all",
-                 "--ignore-removal", "--renormalize", "--sparse", "-v", "--verbose", "--"}
+                 "--ignore-removal", "--no-ignore-removal", "--renormalize", "--sparse", "-v", "--verbose", "-n",
+                 "--dry-run", "--ignore-errors", "--ignore-missing", "--refresh", "--no-warn-embedded-repo", "--"}
 GIT_VALUE_OPTS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix"}
 
 
@@ -472,7 +491,13 @@ def check_git(args: list[str], cwd: str) -> None:
         if any(g == "-c" or g.startswith(("--exec-path", "--config-env", "--super-prefix")) for g in globals_):
             block("unsafe git option", "`git add` with -c, --exec-path or --config-env cannot be checked safely. Set the option in "
                   "your git config instead, or add the files without it.")
-        flags = [a for a in rest if not a.startswith("-") or a in GIT_ADD_FLAGS]
+        # An option the guard does not know (--pathspec-from-file, ...) could stage files that its own
+        # dry-run would not see, so the form cannot be checked: fail closed.
+        unknown = [a for a in rest if a.startswith("-") and a not in GIT_ADD_FLAGS and not a.startswith("--chmod=")
+                   and a not in ("-i", "--interactive", "-p", "--patch", "-e", "--edit")]
+        if unknown:
+            block("unsafe git option", f"`git add` with {unknown[0]} cannot be checked safely. Pass the paths on the command line instead.")
+        flags = [a for a in rest if not a.startswith("--chmod=")]
         if not any(a in ("-i", "--interactive", "-p", "--patch", "-e", "--edit") for a in rest):
             # Ask git what this exact command would stage; unquoted names so that unusual file names
             # are not hidden behind C-style escapes.
