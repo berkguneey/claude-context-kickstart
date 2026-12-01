@@ -60,8 +60,10 @@ Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
 1. Read `docs/context/PRODUCT.md` and `docs/context/CONSTRAINTS.md`. Every
    architectural question must trace back to a job or a constraint in them. If
    either is missing, say so and ask whether to run that phase first.
-2. Load the stack pack `${CLAUDE_PLUGIN_ROOT}/stacks/<stack>.md`: its
-   `Questions`, `ADR seeds` and `Architecture sections` drive the later steps.
+2. Load the stack pack `${CLAUDE_PLUGIN_ROOT}/stacks/<stack>.md` (fallback
+   `base`): its `Questions`, `ADR seeds` and `Architecture sections` drive the
+   later steps. When the project uses a relational SQL database, also read
+   `${CLAUDE_PLUGIN_ROOT}/references/data-modeling.md`.
 3. If `docs/context/ARCHITECTURE.md` exists, read it and offer patch mode.
 4. Brownfield: run the reverse-engineering pass in
    [references/reverse-engineering.md](references/reverse-engineering.md)

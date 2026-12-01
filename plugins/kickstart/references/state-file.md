@@ -27,8 +27,8 @@ is plain JSON, written only after the user confirmed the related document.
 | :- | :- |
 | `version` | Schema version. Currently `2`; `1` is still read. |
 | `mode` | `greenfield` or `brownfield`, as confirmed by the user. |
-| `stack` | Stack pack name from `stacks/` (`generic`, `java-spring-kafka`, `expo-supabase`). |
-| `stack_notes` | Optional. The user's own description of the stack when no pack fits and `generic` is used. |
+| `stack` | Stack pack name from `stacks/` (`backend-rest-sql`, `event-driven`, `frontend-web`, `mobile-app`, `fullstack-mvp`, or internal fallback `base`). |
+| `stack_notes` | Optional. The user's own description of the stack when no archetype pack fits and `base` is used. |
 | `phases.<name>.status` | `pending`, `in_progress`, `done`, or `skipped`. |
 | `phases.<name>.file` | Path of the document the phase owns. |
 | `phases.<name>.confirmed` | ISO date the user approved the write (their "write" reply). It says nothing about the document's own `status`, which stays `draft` while Open Questions remain. Absent until then. |

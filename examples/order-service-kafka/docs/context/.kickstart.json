@@ -1,7 +1,7 @@
 {
   "version": 1,
   "mode": "greenfield",
-  "stack": "java-spring-kafka",
+  "stack": "event-driven",
   "phases": {
     "discover": { "status": "done", "file": "docs/context/PRODUCT.md", "confirmed": "2026-03-02" },
     "constraints": { "status": "done", "file": "docs/context/CONSTRAINTS.md", "confirmed": "2026-03-02" },

@@ -66,8 +66,12 @@ Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
    one, three digits, starting at `001`. Derive the slug from the title
    (lowercase, hyphens, at most five words) and confirm it.
 3. Read `${CLAUDE_PLUGIN_ROOT}/stacks/<stack>.md` (stack from
-   `docs/context/.kickstart.json`, default `generic`) and use its `Spec
-   prompts` section as the edge-case checklist.
+   `docs/context/.kickstart.json`, fallback `base`) and use its `Spec
+   prompts` section as the edge-case checklist. When the feature introduces or
+   modifies relational SQL tables, also read
+   `${CLAUDE_PLUGIN_ROOT}/references/data-modeling.md` so the companion
+   contract applies normalization, polymorphic-table, constraint and indexing
+   rules.
 4. Check for overlapping specs by title and keywords. If one overlaps, ask
    whether this is a new spec or a patch to the existing one.
 

@@ -113,8 +113,8 @@ user edits.
    ships sooner and teaches more.
 2. **The stack and its upgrade path**: the proposed services with the reason for each,
    what each free limit means for this product, and the cheapest next step. Use the
-   stack pack's questions and guardrails (`stacks/nextjs-supabase-vercel.md` or the closest
-   pack; for a provider without a pack, research its terms the same way).
+   stack pack's questions and guardrails (`stacks/fullstack-mvp.md` or the closest
+   pack; for any provider it does not name, research its terms the same way).
 3. **The baselines that apply** (from the pack): security (row level security on every
    table with a two-user test, keys only where they belong, rate limits on public endpoints,
    server-side validation), performance (indexes behind every policy and filter, pagination,
@@ -169,4 +169,4 @@ Only when the user chose it. Work slice by slice from the plan, smallest end-to-
 - Secrets: `${CLAUDE_PLUGIN_ROOT}/references/secrets-safety.md`
 - Research: `${CLAUDE_PLUGIN_ROOT}/references/domain-research.md`
 - One-reply protocol: `${CLAUDE_PLUGIN_ROOT}/references/review-and-write.md`
-- Free-tier stack pack: `${CLAUDE_PLUGIN_ROOT}/stacks/nextjs-supabase-vercel.md`
+- Free-tier stack pack: `${CLAUDE_PLUGIN_ROOT}/stacks/fullstack-mvp.md`

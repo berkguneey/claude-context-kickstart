@@ -308,25 +308,34 @@ Next.js, Vercel and Supabase booking app chose the `nextjs-supabase-vercel` pack
 providers' current free-plan terms, and turned "do paying customers use it from day one" into a
 question; the one-line announcement of the routing did not appear in that run.
 
-Stack packs live in [plugins/kickstart/stacks](plugins/kickstart/stacks):
+Stack packs live in [plugins/kickstart/stacks](plugins/kickstart/stacks), organised by
+architectural archetype (technology-agnostic) plus a shared relational SQL reference
+([references/data-modeling.md](plugins/kickstart/references/data-modeling.md): 1NF–3NF
+normalization vs intentional denormalization, polymorphic tables, DB constraints, temporal
+versions, partial unique indexes, composite indexes and lock-safe migrations):
 
-- `backend-rest-sql`: language-agnostic HTTP/REST services backed by a
-  relational SQL database (PostgreSQL, MySQL, SQL Server, Oracle, SQLite):
-  money/percentage/time representation, concurrency control, RFC 9457 errors,
-  idempotency keys, pagination, append-only migrations, transaction boundaries,
-  real-DB integration tests.
-- `java-spring-kafka`: microservices, event-driven design, NoSQL, outbox,
-  idempotent consumers, schema evolution, AsyncAPI, observability.
-- `expo-supabase`: React Native with Expo on a Supabase backend: row level
-  security and the role matrix, where trusted logic lives, migrations, released
-  app versions, shared Supabase projects, EAS releases, public versus secret
-  configuration.
-- `nextjs-supabase-vercel`: a free-tier web MVP: row level security on every table, where
-  privileged work runs, pooled connections for serverless, free-plan commercial-use and
-  pausing rules, abuse limits, environments and secrets, upgrade triggers.
-- `generic`: stack-neutral questions, used when no pack fits. For a stack
-  without a pack, `kickoff` asks what you build with, says plainly that no pack
-  covers it, and carries your answer into the architecture phase.
+- `backend-rest-sql`: HTTP/REST services backed by a relational SQL database
+  (PostgreSQL, MySQL, SQL Server, Oracle, SQLite) in any language: exact money
+  and percentage types, concurrency control, RFC 9457 errors, idempotency keys,
+  pagination, append-only migrations, transaction boundaries, real-DB tests.
+- `event-driven`: microservices and async messaging (Kafka, RabbitMQ, SQS/SNS,
+  NATS, Pulsar) in any language: transactional outbox, idempotent consumers,
+  schema evolution, AsyncAPI, sagas, observability.
+- `frontend-web`: SPA/SSR web apps (React, Next.js, Vue, Angular, SvelteKit):
+  rendering strategy, typed API contracts, server-state caching, session/CSP
+  security, WCAG accessibility, Core Web Vitals, component and E2E tests.
+- `mobile-app`: iOS/Android apps (Flutter, React Native/Expo, Swift, Kotlin):
+  trusted server boundaries, Keychain/Keystore auth, backward compatibility
+  with released store binaries, offline sync/conflicts, deep links, push, OTA
+  and store release channels.
+- `fullstack-mvp`: free-tier and BaaS MVPs (Supabase, Firebase, Neon, Convex,
+  Vercel, Cloudflare, Netlify): row level security, serverless connection
+  pooling, live-researched commercial-use and pausing limits, abuse limits,
+  secret separation, upgrade triggers.
+
+For projects outside these archetypes (CLI tools, libraries, SDKs, pipelines),
+`kickoff` uses the internal `base` fallback (`stacks/base.md`), states plainly
+that no archetype fits, and carries your stack notes into architecture.
 
 ## Secrets stay out of git
 
@@ -507,7 +516,7 @@ What this plugin adds, as design choices rather than measured advantages:
   only way a decision changes.
 - A brownfield mode that reverse-engineers and asks, instead of assuming a blank
   repository.
-- A first-class stack pack for Java, Spring and Kafka systems.
+- A first-class set of technology-agnostic architectural archetype packs plus a shared relational data-modeling reference.
 
 It has not been benchmarked against any of the above.
 
@@ -518,10 +527,10 @@ It has not been benchmarked against any of the above.
 plugins/kickstart/
   .claude-plugin/plugin.json
   skills/<name>/SKILL.md + references/
-  references/                        interview rules, state file, doc conventions
+  references/                        interview rules, state file, doc conventions, data-modeling
   templates/                         document skeletons the skills fill in
-  stacks/                            generic, backend-rest-sql, java-spring-kafka,
-                                     expo-supabase, nextjs-supabase-vercel
+  stacks/                            backend-rest-sql, event-driven, frontend-web,
+                                     mobile-app, fullstack-mvp (+ internal base fallback)
   hooks/                             secret_guard.py, receipt.py, hooks.json
 assets/                              logo and social preview (SVG and PNG)
 examples/order-service-kafka/        complete fictional output
@@ -567,8 +576,8 @@ Checked on Claude Code 2.1.332:
 Not verified here: how an interactive session draws the receipt, automatic activation from
 natural prompts beyond one run of twelve scripted prompts (the `implement-slice` eval was added
 afterwards), the `mvp` build mode, `spec` with a contract, `plan`, `implement` and `context-sync`
-on the `backend-rest-sql` pack, the `expo-supabase` and `nextjs-supabase-vercel` packs in a live
-run, and a run with an existing codebase (brownfield). The answers in the headless runs were scripted,
+on the `backend-rest-sql` pack, the `event-driven`, `frontend-web`, `mobile-app` and
+`fullstack-mvp` packs in a live run, and a run with an existing codebase (brownfield). The answers in the headless runs were scripted,
 so they show the flow, not what a stranger would answer. Reports from real sessions are the
 most useful contribution right now. The AsyncAPI example parses as YAML but was not linted
 with the AsyncAPI CLI.

@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-02
+
+### Changed
+
+- Reorganized stack packs into five technology-agnostic architectural archetypes (ADR 0019):
+  - `backend-rest-sql` (HTTP/REST + relational SQL in any language)
+  - `event-driven` (replaces `java-spring-kafka`; covers Kafka, RabbitMQ, SQS/SNS, NATS, Pulsar in any language)
+  - `frontend-web` (new; React, Next.js, Vue, Angular, SvelteKit SPA/SSR)
+  - `mobile-app` (replaces `expo-supabase`; covers Flutter, React Native/Expo, Swift/iOS, Kotlin/Android)
+  - `fullstack-mvp` (replaces `nextjs-supabase-vercel`; covers Supabase, Firebase, Neon, Convex, Vercel, Cloudflare, Netlify)
+- Replaced the marketed `generic` pack with an internal `base` fallback (`stacks/base.md`) used only when no archetype fits (CLI tools, libraries, SDKs, pipelines).
+
+### Added
+
+- Shared relational database reference `references/data-modeling.md`: 1NF–3NF normalization versus intentional denormalization, polymorphic table strategies (`CHECK`-guarded single table, joined tables, `JSONB`), DB-enforced constraints, temporal/version tables, soft-delete partial unique indexes, composite indexing and lock-safe migrations. Loaded by `architecture` and `spec` whenever a project uses SQL.
+
 ## [0.1.0] - 2026-12-01
 
 First version. I am still testing it locally, so nothing here is called stable.

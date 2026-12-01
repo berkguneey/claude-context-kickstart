@@ -107,6 +107,7 @@ flowchart LR
 | 0016 | Ship read-only analysis scripts | proposed |
 | 0017 | Allow narrow local executables; no MCP servers, no network | proposed |
 | 0018 | Backend REST+SQL pack, feature contracts and implement skill | proposed |
+| 0019 | Organize stack packs by archetype and add shared data-modeling rules | proposed |
 
 ## Open Questions
 

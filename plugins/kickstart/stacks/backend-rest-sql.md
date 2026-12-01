@@ -9,12 +9,14 @@ user can overrule; always give the reason from the project's own answers.
 
 Framework APIs, ORM settings and SQL dialect details change between versions.
 Before writing one into a document, ask which language, framework and database
-versions the project runs or read them from its manifests.
+versions the project runs or read them from its manifests. Also apply
+`${CLAUDE_PLUGIN_ROOT}/references/data-modeling.md` when designing relational
+schemas, normalization, polymorphic variants, indexes and migrations.
 
 ## Detect
 
-Brownfield signals (any two suggest this pack when Kafka/event-broker signals
-from `java-spring-kafka` are absent):
+Brownfield signals (any two suggest this pack when broker signals from
+`event-driven` are absent):
 - An HTTP server framework in manifests or code (Spring Web/WebFlux, FastAPI,
   Django, Flask, Express, Fastify, NestJS, Go `net/http`/Gin/Chi/Echo, ASP.NET
   Core, Rails, Axum/Actix).

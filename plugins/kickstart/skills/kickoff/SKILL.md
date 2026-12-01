@@ -115,27 +115,30 @@ it is wrong. If the user passed an argument, use it.
 Packs live in `${CLAUDE_PLUGIN_ROOT}/stacks/`. Read the directory; each pack's
 `## Detect` section lists the signals that identify it. Do not ask.
 
-1. **Brownfield**: match the survey evidence against each pack's Detect section.
+1. **Brownfield**: match the survey evidence against each archetype pack's
+   Detect section (`backend-rest-sql`, `event-driven`, `frontend-web`,
+   `mobile-app`, `fullstack-mvp`).
 2. **Greenfield**: match the intake answer against the packs' names and Detect
    sections. When more than one pack matches, prefer the more specific one:
-   `java-spring-kafka` when Kafka or event-broker signals exist;
+   `event-driven` when Kafka, RabbitMQ, SQS or other broker signals exist;
    `backend-rest-sql` for HTTP/REST services on a relational SQL database
-   without Kafka; `expo-supabase` or `nextjs-supabase-vercel` when those
-   platforms match.
+   without a broker; `mobile-app` for iOS/Android/Flutter/React Native;
+   `fullstack-mvp` for free-tier/BaaS MVPs; `frontend-web` for web SPA/SSR
+   frontends talking to a separate API.
 3. **State the result in one line** with what matched, for example "Stack pack:
    backend-rest-sql (you said REST API and PostgreSQL)". The user can correct it.
 4. **Free-tier MVP signals**: the prompt or intake says MVP, startup, prototype, "free tier",
-   "fast and cheap", or names Supabase, Vercel, Netlify, Cloudflare, Firebase, Neon, Upstash, Render
+   "fast and cheap", or names Supabase, Vercel, Netlify, Cloudflare, Firebase, Neon, Convex, Upstash, Render
    or Railway. Say one line, for example "MVP signals (Supabase, Vercel): using the
-   nextjs-supabase-vercel pack, and offering the fast MVP path at the end." For a provider that
-   pack does not name, it is still the template (it says so) and research reads that provider's
-   limits and terms. The phases do not change; the user can say "full docs" to drop the offer.
-5. **No pack fits, or the intake was silent**: use `generic`, and say plainly
-   that no pack covers the stack, for example "There is no pack for Go and
-   Postgres; generic asks stack-neutral questions." Record the stack in the
+   fullstack-mvp pack, and offering the fast MVP path at the end." Research reads each named
+   provider's current limits and terms. The phases do not change; the user can say "full docs" to drop the offer.
+5. **No archetype pack fits, or the intake was silent**: use the internal
+   fallback `base` (`stacks/base.md`), and say plainly that no archetype pack
+   covers the project, for example "No archetype pack fits a Go CLI tool;
+   continuing with core stack-neutral questions." Record the stack in the
    user's words as `stack_notes` in the state file and carry it into the
-   architecture phase as given facts. Mention once that a pack can be
-   contributed (CONTRIBUTING.md).
+   architecture phase as given facts. Mention once that a new archetype pack
+   can be contributed (CONTRIBUTING.md).
 
 Choose only from the project's files and the user's words in this conversation,
 never from assumptions about their other projects. Store the choice in the state

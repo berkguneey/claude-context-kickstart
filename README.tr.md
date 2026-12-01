@@ -51,13 +51,15 @@ tablosu ekleyen özelliklerde yanına `docs/specs/NNN-slug.contract.md` (API + v
 modeli kontratı) üretebilir; `implement` ise onaylanan planı dilim dilim, kabul
 kriteri testleriyle ve ADR/mimari sınırlarına uyarak uygular (commit/push yapmaz).
 
-Stack pack'ler: `generic`, `backend-rest-sql` (dil-bağımsız REST + ilişkisel SQL:
-para/yüzde/zaman temsili, concurrency kilidi, idempotency key, RFC 9457 hata
-formatı, append-only migration, gerçek DB container testleri), `java-spring-kafka`
-(mikroservis, event-driven tasarım, NoSQL, outbox, idempotent consumer, şema
-evrimi, AsyncAPI, gözlemlenebilirlik), `expo-supabase` (RLS ve rol matrisi, migration,
-EAS release) ve `nextjs-supabase-vercel` (free-tier MVP: RLS, pooled bağlantı, free plan
-ticari kullanım ve pause kuralları, abuse limitleri, secret ayrımı, upgrade tetikleyicileri).
+Stack pack'ler mimari arketiplere göre bölünmüş 5 dil/araç-bağımsız paket + paylaşımlı
+ilişkisel DB normalizasyon/şema rehberi (`references/data-modeling.md`) ile gelir:
+- `backend-rest-sql`: her dilde REST API + ilişkisel SQL (para/yüzde/zaman temsili, concurrency kilidi, idempotency, RFC 9457, append-only migration, gerçek DB testleri)
+- `event-driven`: Kafka, RabbitMQ, SQS, NATS, Pulsar (outbox, idempotent consumer, şema evrimi, AsyncAPI, saga)
+- `frontend-web`: React, Next.js, Vue, Angular, SvelteKit (rendering, tip güvenli API kontratı, auth/CSP, WCAG, CWV, E2E)
+- `mobile-app`: Flutter, React Native/Expo, Swift/iOS, Kotlin/Android (offline/sync, eski sürüm uyumu, Keychain/Keystore, deep link, push, OTA & store release)
+- `fullstack-mvp`: Supabase, Firebase, Neon, Convex + Vercel, Cloudflare, Netlify (RLS, serverless bağlantı havuzu, güncel free-tier limitleri, upgrade tetikleyicileri)
+
+Bunların dışındaki projelerde (CLI, kütüphane, SDK, pipeline) dahili `base` yedeği devreye girer.
 
 `mvp` startup ve free-tier fikirleri için: önce sağlayıcıların güncel free-tier koşullarını
 araştırır (limitleri hafızadan yazmaz), sonra planlar, sonra güvenli bir build'e geçer.
