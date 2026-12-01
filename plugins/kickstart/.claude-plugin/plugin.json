@@ -4,8 +4,8 @@
   "version": "0.2.1",
   "description": "Elicitation-first project kickoff: Claude interviews you, you decide, and it writes product brief, constraints, architecture, ADRs, specs, plans and a lean CLAUDE.md.",
   "author": {
-    "name": "claude-context-kickstart contributors",
-    "url": "https://github.com/berkguneey/claude-context-kickstart"
+    "name": "Berk Can Güney",
+    "url": "https://github.com/berkguneey"
   },
   "homepage": "https://github.com/berkguneey/claude-context-kickstart",
   "repository": "https://github.com/berkguneey/claude-context-kickstart",

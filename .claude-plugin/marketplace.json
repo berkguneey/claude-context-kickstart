@@ -2,8 +2,8 @@
   "name": "context-kickstart",
   "description": "Interview-driven project context for Claude Code, plus an optional set of book-derived engineering rule skills.",
   "owner": {
-    "name": "claude-context-kickstart contributors",
-    "url": "https://github.com/berkguneey/claude-context-kickstart"
+    "name": "Berk Can Güney",
+    "url": "https://github.com/berkguneey"
   },
   "plugins": [
     {
