@@ -55,15 +55,15 @@ First version. I am still testing it locally, so nothing here is called stable.
 - Secret guard v2 (ADR 0015): Grep on secret files, named variables (`printenv TOKEN`,
   `echo $API_TOKEN`), more secret files (key stores, `.pgpass`, `.ovpn`), content-aware reads of
   `application*.yml`, `settings.xml` and shell rc files (message names rule and line, never the
-  value; `.kickstart/secret-allow` for fixtures), more patterns (key/value, JDBC, bearer, `curl -u`,
+  value), more patterns (key/value, JDBC, bearer, `curl -u`,
   GitLab, npm, Atlassian, Azure), an allowlist model for commands that name a secret file, wrappers
   (`sudo`, `env`, `xargs`) and `git show/diff/log` covered, `git -C` honoured for `commit`, a write
   into a missing directory checked against its parent, one visible notice per session when the guard
   fails, and `KICKSTART_GUARD_LOG` for an audit trail. A fourth review round tightened it: `docker`,
   `dotenv` and `direnv` no longer count as non-reading (they can pass a file to a program), unknown
-  `git add` options fail closed, brace and bracket globs are expanded, the allow-list resolves against
-  the project root only and cannot be edited by Claude, and an all-caps literal is no longer taken for
-  a variable name. 147 test cases.
+  `git add` options fail closed, brace and bracket globs are expanded, and an all-caps literal is no longer taken for
+  a variable name. A project-local allow-list was added and removed again: Claude can edit anything
+  inside the project, so it was not a boundary. 156 test cases.
 - `scripts/validate` scans code files for secrets, not only documents.
 - `scripts/inventory.py` (ADR 0016) and `references/inventory-schema.md`: a read-only, repeatable
   inventory of modules, endpoints, messaging, stores, HTTP clients, tests, migrations, delivery and

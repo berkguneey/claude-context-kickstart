@@ -248,16 +248,34 @@ def expand_classes(base: str) -> list[str]:
             return variants
 
 
+# Characters that occur in secret file names. A `*` stands for nothing or one of them, a `?` for one of them:
+# multi-character completions (`.e*` for `.env`) are not enumerated, which is a documented limit.
+WILD_PROBES = sorted(set(".envpmkyj12_-dsacrtilwohgfbu0"))
+MAX_WILD_VARIANTS = 5000
+
+
+def expand_wildcards(variants: list[str]) -> list[str]:
+    for wild, options in (("*", [""] + WILD_PROBES), ("?", WILD_PROBES)):
+        while any(wild in v for v in variants):
+            nxt: list[str] = []
+            for v in variants:
+                i = v.find(wild)
+                nxt += [v[:i] + o + v[i + 1:] for o in options] if i >= 0 else [v]
+            variants = nxt
+            if len(variants) > MAX_WILD_VARIANTS:
+                raise TooComplex
+    return variants
+
+
 def glob_names_secret_file(pattern: str) -> bool:
-    """A glob such as `**/.env*`, `*.pem`, `.en[v]` or `*.{pem,key}` names secret files; `*` or `*.py` do not.
-    A glob too complex to enumerate counts as naming one (fail closed)."""
+    """A glob such as `**/.env*`, `*.pem`, `.en?`, `.e*v`, `.en[v]` or `*.{pem,key}` names secret files;
+    `*`, `*.py` and `*.json` do not. A glob too complex to enumerate counts as naming one (fail closed)."""
     try:
         for candidate in expand_braces(pattern.replace("\\", "/")):
             base = candidate.split("/")[-1]
-            for plain in expand_classes(base):
-                for variant in (plain, plain.replace("*", "").replace("?", "")):
-                    if is_secret_file(variant):
-                        return True
+            for plain in expand_wildcards(expand_classes(base)):
+                if is_secret_file(plain):
+                    return True
     except TooComplex:
         return True
     return False
@@ -369,30 +387,8 @@ def strings_of(value, key: str = "", depth: int = 0) -> list[str]:
     return []
 
 
-def names_allow_list(path: str, cwd: str) -> bool:
-    """True when `path` is, once `..` segments and symlinks are resolved, a .kickstart/secret-allow file."""
-    if not path:
-        return False
-    full = os.path.realpath(path if os.path.isabs(path) else os.path.join(cwd, path))
-    return full.replace("\\", "/").endswith("/.kickstart/secret-allow")
-
-
-ALLOW_LIST_READERS = {"cat", "ls", "head", "tail", "wc", "grep", "stat", "test", "[", "file", "less", "more", "diff", "git"}
-
-
-def check_allow_list_command(command: str, cwd: str) -> None:
-    """The allow-list decides what the guard lets Claude read, so a command that could change it is blocked:
-    any redirect, or any command other than a plain reader, that mentions the file."""
-    if "secret-allow" not in command:
-        return
-    if re.search(r">", command) or any(effective_command(w)[0] not in ALLOW_LIST_READERS for w in split_commands(command) if w):
-        block("allow-list", "the secret allow-list decides what the guard lets Claude read, so you edit it yourself, not Claude.")
-
-
 def check_write(inp: dict, cwd: str) -> None:
     path = inp.get("file_path") or inp.get("notebook_path") or ""
-    if names_allow_list(path, cwd):
-        block("allow-list", "the secret allow-list decides what the guard lets Claude read, so you edit it yourself, not Claude.", path)
     # Scan every string value (content, new_string, edits[], notebook new_source, ...) so that a
     # change to a tool's input schema cannot silently disable the guard. Paths and the text being
     # removed are skipped: deleting a secret must stay possible.
@@ -410,38 +406,18 @@ def check_write(inp: dict, cwd: str) -> None:
           "is not a git-ignored secrets file.", path)
 
 
-def allow_listed(path: str, cwd: str) -> bool:
-    """`.kickstart/secret-allow` lists files (one per line) whose fake secrets are fine to read."""
-    try:
-        listing = os.path.join(cwd, ".kickstart", "secret-allow")
-        if not os.path.isfile(listing):
-            return False
-        root = os.path.realpath(cwd)
-        target = os.path.realpath(path if os.path.isabs(path) else os.path.join(cwd, path))
-        for line in open(listing, encoding="utf-8").read().splitlines():
-            line = line.strip()
-            if line and not line.startswith("#"):
-                entry = os.path.realpath(line if os.path.isabs(line) else os.path.join(cwd, line))
-                # Entries resolve against the project root only, and must stay inside it.
-                if entry == target and os.path.commonpath([root, entry]) == root:
-                    return True
-    except Exception:  # noqa: BLE001
-        pass
-    return False
-
-
 def check_read(inp: dict, cwd: str) -> None:
     path = inp.get("file_path", "")
     if is_secret_file(path):
         block("secret file", f"{os.path.basename(path)} holds secrets and is not read. Ask for the variable NAMES, never the "
               "values, or read .env.example.", path)
-    if CONFIG_FILE.match(os.path.basename(path)) and not allow_listed(path, cwd):
+    if CONFIG_FILE.match(os.path.basename(path)):
         full = path if os.path.isabs(path) else os.path.join(cwd, path)
         if os.path.isfile(full) and os.path.getsize(full) <= MAX_SCAN_BYTES:
             hit = secret_line(open(full, encoding="utf-8", errors="replace").read(), full)
             if hit:
                 block(hit[0], f"{os.path.basename(path)} holds a secret ({hit[0]}, line {hit[1]}) and is not read. "
-                      "Ask for the setting NAMES, or list the file in .kickstart/secret-allow if it is a fake fixture.", path)
+                      "Ask for the setting NAMES, or set KICKSTART_SECRET_GUARD=off if it is a fake fixture.", path)
 
 
 def check_grep(inp: dict) -> None:
@@ -604,7 +580,6 @@ def check_git(args: list[str], cwd: str) -> None:
 
 def check_bash(inp: dict, cwd: str) -> None:
     command = inp.get("command", "")
-    check_allow_list_command(command, cwd)
     labels = find_secrets(command, command=True)
     if labels:
         block(labels[0], f"the command line contains a secret ({', '.join(labels)}); it would land in the transcript and the shell history.")
