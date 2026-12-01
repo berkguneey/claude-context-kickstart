@@ -42,7 +42,10 @@ First version. I am still testing it locally, so nothing here is called stable.
   commit, not copied (ADR 0007).
 - Interview rules for delegation ("you choose") and headless runs; `covers-planned` front
   matter for greenfield documents; `open_questions` derived with a grep by `context-sync`.
-- Ten trigger evals under `plugins/kickstart/evals/` (written, not run).
+- Twelve trigger evals under `plugins/kickstart/evals/` (12 of 12 passed in one run each, no baseline arm).
+- `kickoff` routes free-tier MVP signals to the `nextjs-supabase-vercel` pack and ends with a picker
+  (spec and plan, fast MVP build, stop); `mvp` is in the presence gate table, rule 7 names its build-mode
+  exception, and the validator holds it to the one-reply protocol.
 - Fictional example `examples/order-service-kafka`.
 - `scripts/validate` and a GitHub Actions workflow that also runs the hook tests
   (`scripts/test_secret_guard.py`, 46 cases; `scripts/test_receipt.py`, 11).

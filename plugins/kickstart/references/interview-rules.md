@@ -101,6 +101,10 @@ These skills produce documents. They do not scaffold code, install packages,
 commit, push, or open pull requests. If the user asks for that, finish the
 document first and then say what would be the next step.
 
+One exception: `mvp` in build mode writes code, after the user chose "Plan and build". It writes
+tests first, asks before adding a paid service or a global install, keeps secrets out of tracked
+files (`secrets-safety.md`), and still never commits, pushes or opens a pull request.
+
 ## 8. Keep documents short
 
 Context documents are read by agents on every session. Prefer tables and

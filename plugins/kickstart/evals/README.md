@@ -3,7 +3,7 @@
 Do the skills start from ordinary prompts, and stay out of the way otherwise?
 Each case sends a prompt that does not name a skill and checks, with a free
 `tool_used` grader, whether a kickstart skill was invoked. Positive cases expect
-one of the listed skills; negative cases (`bug-fix`, `rename-variable`,
+one of the listed skills; negative cases (`bug-fix`, `rename-variable`, `supabase-question`,
 `git-question`) expect none.
 
 ```bash
@@ -12,7 +12,7 @@ claude plugin eval . --runs 1 --ablation none   # cheap first pass
 claude plugin eval .                            # 3 runs per arm, with and without the plugin
 ```
 
-These cases have been written but not run yet. The first run is the first
-measurement. If a positive case
+First measurement, 2026-12-01 (`--runs 1 --ablation none`): 12 of 12 passed, $1.10. One run per
+case and no no-plugin baseline arm, so it says little about variance. If a positive case
 fails, adjust the skill's description and run again; if a negative case fails, make
 the description more specific.

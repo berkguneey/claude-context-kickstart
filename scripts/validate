@@ -282,7 +282,7 @@ def check_skills(plugin_dirs: list[Path]) -> None:
                 err(skill, f"{n} lines; limit is 500")
             if RULES_HEADING not in text:
                 err(skill, f"missing '{RULES_HEADING}' section; every skill embeds the interview rules")
-            if sdir.name in ("discover", "constraints", "architecture", "spec", "plan", "claude-md", "adr") and "review-and-write.md" not in text:
+            if sdir.name in ("discover", "constraints", "architecture", "spec", "plan", "claude-md", "adr", "mvp") and "review-and-write.md" not in text:
                 err(skill, "must follow references/review-and-write.md (one reply per phase)")
             if "language of their first message" not in text:
                 err(skill, "missing the language bullet in the Presence section (documents English, conversation in the user's language)")

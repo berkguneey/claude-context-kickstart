@@ -120,7 +120,13 @@ Packs live in `${CLAUDE_PLUGIN_ROOT}/stacks/`. Read the directory; each pack's
    sections.
 3. **State the result in one line** with what matched, for example "Stack pack:
    expo-supabase (you said Expo and Supabase)". The user can correct it.
-4. **No pack fits, or the intake was silent**: use `generic`, and say plainly
+4. **Free-tier MVP signals**: the prompt or intake says MVP, startup, prototype, "free tier",
+   "fast and cheap", or names Supabase, Vercel, Netlify, Cloudflare, Firebase, Neon, Upstash, Render
+   or Railway. Say one line, for example "MVP signals (Supabase, Vercel): using the
+   nextjs-supabase-vercel pack, and offering the fast MVP path at the end." For a provider that
+   pack does not name, it is still the template (it says so) and research reads that provider's
+   limits and terms. The phases do not change; the user can say "full docs" to drop the offer.
+5. **No pack fits, or the intake was silent**: use `generic`, and say plainly
    that no pack covers the stack, for example "There is no pack for Go and
    Postgres; generic asks stack-neutral questions." Record the stack in the
    user's words as `stack_notes` in the state file and carry it into the
@@ -191,9 +197,11 @@ When the phases the user wanted are done, print:
 
 - Files written and files skipped, as a list of paths, including the research dossier under `docs/research/`.
 - Open question count and where they live.
-- Suggested next steps, each as a command the user can type:
-  `/kickstart:spec <feature>` for the first feature, `/kickstart:context-sync`
-  at the end of every feature.
+- One picker for what comes next: **Spec and plan for the first feature** (`/kickstart:spec`),
+  **Fast MVP: build now** (`kickstart:mvp build`, which reads the providers' current free-tier
+  terms, plans, and builds test-first, never committing or pushing), or **Stop here**. Recommend
+  the fast MVP when step 3.4 fired, the spec otherwise. Mention `/kickstart:context-sync` for
+  the end of every feature.
 - Optional, mention once: the same marketplace lists `engineering-rules`
   (`/plugin install engineering-rules@context-kickstart`), book-derived coding
   and design rules that complement these documents.

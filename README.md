@@ -211,9 +211,10 @@ Limits, stated plainly:
   window; with many skills installed, Claude Code drops descriptions of the least
   used, which hurts matching. This marketplace's two plugins add 18 skills.
   `/doctor` estimates the cost.
-- Ten trigger cases are written under
-  [plugins/kickstart/evals](plugins/kickstart/evals/README.md): seven positive
-  phrasings (one Turkish) and three negative. They have not been run.
+- Twelve trigger cases are written under
+  [plugins/kickstart/evals](plugins/kickstart/evals/README.md): eight positive
+  phrasings (one Turkish) and four negative. One run of each passed (12 of 12); that is one run per
+  case without a no-plugin baseline, so it says little about variance.
 
 ## What you get
 
@@ -295,8 +296,13 @@ Invoke as `/kickstart:<name>`.
 | `context-sync` | find drift between code and docs, propose patches; run after each feature | patches you approve |
 | `mvp` | take a startup or free-tier idea (Next.js, Vercel, Supabase and similar) to a plan, then a secure build; reads the providers' current free-tier terms first | `docs/research/NNN-free-tier-limits.md`, plan, code |
 
-`mvp` is invoked directly or picked from a prompt that names free-tier services; `kickoff` does
-not route to it yet. It writes dated free-tier limits from live research, never from memory.
+`mvp` is invoked directly or picked from a prompt that names free-tier services. `kickoff` routes
+MVP signals (MVP, startup, prototype, "free tier", or a provider name such as Supabase or Vercel)
+to the free-tier pack and ends with an offer: spec and plan, **fast MVP: build now**, or stop. It
+writes dated free-tier limits from live research, never from memory. In a live run a prompt about a
+Next.js, Vercel and Supabase booking app chose the `nextjs-supabase-vercel` pack, read both
+providers' current free-plan terms, and turned "do paying customers use it from day one" into a
+question; the one-line announcement of the routing did not appear in that run.
 
 Stack packs live in [plugins/kickstart/stacks](plugins/kickstart/stacks):
 
@@ -541,7 +547,7 @@ Checked on Claude Code 2.1.332:
   not exercised in a model session.
 
 Not verified here: how an interactive session draws the receipt, automatic activation from
-natural prompts (the ten cases in `plugins/kickstart/evals` have not been run), the `mvp` build
+natural prompts beyond one run of twelve scripted prompts, the `mvp` build
 mode, the `expo-supabase` and `nextjs-supabase-vercel` packs in a live run, and a run with an
 existing codebase (brownfield). The answers in the headless runs were scripted,
 so they show the flow, not what a stranger would answer. Reports from real sessions are the
@@ -552,8 +558,7 @@ with the AsyncAPI CLI.
 
 Ideas for v2, none promised:
 
-- Route `kickoff` to the `mvp` path when the prompt names free-tier services, and add
-  more provider packs (Cloudflare, Firebase, Neon).
+- More provider packs for the free-tier path (Cloudflare, Firebase, Neon).
 - A `SessionStart` hook that prints a short context summary and open-question
   count (hooks are documented at code.claude.com/docs/en/hooks).
 - More stack packs: TypeScript and Node services, Python and FastAPI, Go

@@ -72,6 +72,7 @@ Gate wording per skill (`Do you want me to ...`):
 | `plan` | break the spec into a plan of slices |
 | `claude-md` | audit or generate a lean CLAUDE.md |
 | `context-sync` | check the docs against the code for drift |
+| `mvp` | plan (and, if you say so, build) a fast MVP on free-tier services |
 
 ## Receipts
 

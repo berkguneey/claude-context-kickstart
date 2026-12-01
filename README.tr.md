@@ -54,8 +54,10 @@ ticari kullanım ve pause kuralları, abuse limitleri, secret ayrımı, upgrade 
 
 `mvp` startup ve free-tier fikirleri için: önce sağlayıcıların güncel free-tier koşullarını
 araştırır (limitleri hafızadan yazmaz), sonra planlar, sonra güvenli bir build'e geçer.
-Doğrudan çağrılır ya da free-tier servis adı geçen bir prompttan seçilir; `kickoff` henüz
-oraya yönlendirmiyor.
+Doğrudan çağrılır ya da free-tier servis adı geçen bir prompttan seçilir. `kickoff` MVP
+sinyallerini (MVP, startup, prototip, "free tier" ya da Supabase, Vercel gibi bir sağlayıcı adı)
+free-tier pack'ine yönlendirir ve sonunda bir seçenek sunar: spec ve plan, **hızlı MVP: şimdi kur**
+ya da dur.
 
 Görsel akış ve UML use case diyagramı: [README.md](README.md#how-it-works).
 
