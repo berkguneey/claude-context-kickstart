@@ -9,8 +9,7 @@ dosyaları yalnızca özeti onayladıktan sonra yazar. Anthropic ile bağlantıl
 değildir.
 
 Kişisel bir proje: kodlama ajanlarına daha iyi bir başlangıç bağlamı vermenin yollarına
-bakıyorum ve bir sürüme stabil demeden önce küçük kendi projelerimde deniyorum. Günlük işimde
-AI araçları kullanıyorum, bu repo da dahil.
+bakıyorum ve bir sürüme stabil demeden önce küçük kendi projelerimde deniyorum.
 
 Tam dokümantasyon İngilizce: [README.md](README.md).
 

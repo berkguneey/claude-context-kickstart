@@ -1,7 +1,5 @@
 # Backend REST + SQL Stack Pack, Feature Contracts, Implement Skill, and Dogfooding Sync Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Add the language-agnostic `backend-rest-sql` stack pack, the `docs/specs/NNN-slug.contract.md` feature contract companion, the `/kickstart:implement` slice-execution skill, validator/test coverage, and bring this repository's own docs/ADRs back into sync.
 
 **Architecture:** One new stack pack (`backend-rest-sql.md`) supplies REST and relational SQL interview prompts without requiring Kafka; one new template (`CONTRACT.md`) captures HTTP endpoints, shapes, data models, and migration rules next to `SPEC.md` while preserving the 150-line spec cap; one new skill (`implement/SKILL.md`) executes vertical slices from `NNN-slug.plan.md` test-first under ADR/constraint guardrails. Mechanical checks in `scripts/validate` and unit tests in `scripts/test_*.py` enforce every contract.

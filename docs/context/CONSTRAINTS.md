@@ -40,7 +40,7 @@ Always-on token cost of the skill descriptions is reported by
 
 ## Team
 
-One maintainer, with Claude as a pair. Reviews are by the maintainer.
+One maintainer. Reviews are by the maintainer.
 
 ## Deployment
 

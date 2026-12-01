@@ -608,7 +608,6 @@ Ideas for v2, none promised:
 
 This is a personal project. I am looking at how to give coding agents a better starting
 context, and I try the plugin on small projects of my own before calling any version stable.
-I use AI tools in my everyday work, as most people do now, and that includes this repository.
 What is published is what I decided to keep and what I tested (the parts I did not test are
 listed under Verification status). Reports from real sessions are welcome.
 
