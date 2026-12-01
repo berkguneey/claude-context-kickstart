@@ -66,71 +66,97 @@ unreviewed.
 
 ## How it works
 
-Who does what, as a UML use case view. The developer starts the use cases on the left; the two
-outer actors are the external systems that research and the secret guard touch.
+The end-to-end flow — from idea (or existing repo) through context, contracts, test-first
+implementation and drift sync, plus the fast path for free-tier MVPs:
 
 ```mermaid
-flowchart LR
-  dev([Developer])
-  web([Public web sources])
-  git([Git history and remote])
+flowchart TB
+  classDef start fill:#E06D44,stroke:#B8522E,color:#FFFFFF,font-weight:bold
+  classDef phase fill:#2D3359,stroke:#586399,color:#F4F5F7
+  classDef build fill:#1E4E5F,stroke:#4E96AE,color:#F4F5F7
+  classDef guard fill:#3A2838,stroke:#9C5C8E,color:#F4F5F7
+  classDef accent fill:#E06D44,stroke:#F29B79,color:#FFFFFF
 
-  subgraph sys [kickstart plugin]
-    direction TB
-    kick(Start a project)
-    disc(Define product scope)
-    cons(Capture constraints)
-    arch(Design architecture)
-    adr(Record a decision)
-    spec(Specify a feature)
-    plan(Plan vertical slices)
-    cmd(Write a lean CLAUDE.md)
-    sync(Detect doc drift)
-    mvp(Ship a free-tier MVP)
-    res(Research the domain)
-    guard(Guard secrets)
+  idea([Your idea or existing repo]):::start --> intake[Intake & archetype pack<br/>5 archetypes + data-modeling]:::phase
+  intake --> research[(Domain research<br/>docs/research/)]:::build
+
+  subgraph kickoff ["1 · Kickoff — Durable Project Context (one reply per phase)"]
+    direction LR
+    d1["1 discover<br/>PRODUCT.md"]:::phase --> d2["2 constraints<br/>CONSTRAINTS.md"]:::phase
+    d2 --> d3["3 architecture<br/>ARCHITECTURE.md + ADRs"]:::phase
+    d3 --> d4["4 claude-md<br/>lean CLAUDE.md"]:::accent
   end
 
-  dev --- kick
-  dev --- adr
-  dev --- spec
-  dev --- cmd
-  dev --- sync
-  dev --- mvp
-  res --- web
-  guard --- git
+  subgraph delivery ["2 · Feature Delivery Loop"]
+    direction LR
+    sp["spec + contract<br/>SPEC.md & .contract.md"]:::build --> pl["plan<br/>vertical slices"]:::build
+    pl --> imp["implement<br/>RED→GREEN per slice"]:::accent
+    imp --> sync["context-sync<br/>drift check"]:::guard
+  end
 
-  kick -. "«include»" .-> disc
-  kick -. "«include»" .-> cons
-  kick -. "«include»" .-> arch
-  kick -. "«include»" .-> cmd
-  disc -. "«include»" .-> res
-  arch -. "«include»" .-> adr
-  spec -. "«extend»" .-> plan
-  mvp -. "«include»" .-> res
-  mvp -. "«include»" .-> guard
+  research --> d1
+  d4 --> sp
+  sync -. "drift found" .-> d3
+
+  idea -. "startup · free tier · MVP" .-> mvp["mvp fast path<br/>live free-tier limits + build"]:::accent
+  mvp --> sp
+
+  style kickoff fill:#16192E,stroke:#3E4675,color:#D8DCF0
+  style delivery fill:#132630,stroke:#2F667A,color:#D4EEF5
 ```
 
-The path through a project, and the fast path for a free-tier MVP:
+Who does what across the plugin — actors on the sides, grouped by workflow:
 
 ```mermaid
 flowchart LR
-  A([Your idea]) --> B[Intake and stack]
-  B --> R[(Domain research<br/>docs/research)]
-  R --> D1[1 discover<br/>PRODUCT.md]
-  D1 --> D2[2 constraints<br/>CONSTRAINTS.md]
-  D2 --> D3[3 architecture<br/>ARCHITECTURE.md + ADRs]
-  D3 --> D4[4 claude-md<br/>CLAUDE.md]
-  D4 --> S[spec + contract + plan<br/>per feature]
-  S --> I[implement<br/>slice by slice]
-  I --> X[context-sync<br/>after each feature]
-  X -. drift found .-> D3
-  A -. "startup, free tier, MVP" .-> M[mvp<br/>fast path]
-  M --> S
+  classDef actor fill:#E06D44,stroke:#B8522E,color:#FFFFFF,font-weight:bold
+  classDef ext fill:#244B5A,stroke:#5BA4BC,color:#F4F5F7
+  classDef core fill:#2D3359,stroke:#586399,color:#F4F5F7
+  classDef hook fill:#3A2838,stroke:#9C5C8E,color:#F4F5F7
+
+  dev([Developer]):::actor
+  web([Public web sources]):::ext
+  git([Git history & remote]):::ext
+
+  subgraph sys ["kickstart plugin"]
+    direction TB
+    subgraph g1 ["Project context"]
+      direction LR
+      kick(kickoff):::core --> disc(discover):::core
+      kick --> cons(constraints):::core
+      kick --> arch(architecture):::core
+      kick --> cmd(claude-md):::core
+      arch --> adr(adr):::core
+    end
+    subgraph g2 ["Feature delivery"]
+      direction LR
+      spec(spec + contract):::core --> plan(plan):::core --> impl(implement):::core --> sync(context-sync):::core
+    end
+    subgraph g3 ["Fast path & guardrails"]
+      direction LR
+      mvp(mvp):::core
+      res(domain research):::hook
+      guard(secret guard & receipts):::hook
+    end
+  end
+
+  dev --> kick
+  dev --> spec
+  dev --> mvp
+  dev --> sync
+  disc -.-> res
+  mvp -.-> res
+  res --> web
+  guard --> git
+
+  style sys fill:#16192E,stroke:#3E4675,color:#D8DCF0
+  style g1 fill:#1E223D,stroke:#495285,color:#D8DCF0
+  style g2 fill:#162936,stroke:#366C85,color:#D4EEF5
+  style g3 fill:#261C29,stroke:#7A4970,color:#F0D8EC
 ```
 
-One phase is one reply from you. Claude puts the decisions first, then the draft, then what it
-will write, and two small hooks cover the parts that should not depend on a model remembering:
+One phase is one reply from you. Decisions come first, then the draft, then what will be written;
+two local hooks enforce secret safety and receipts so nothing depends on a model remembering:
 
 ```mermaid
 sequenceDiagram
@@ -140,17 +166,25 @@ sequenceDiagram
   participant G as Secret guard (PreToolUse)
   participant F as Your repo
   participant R as Receipt hook (PostToolUse)
-  D->>C: "I want to build X" (no slash command)
-  C->>D: gate: run the kickoff? (only if Claude chose the skill)
-  C->>C: domain research, generic search terms only
-  C->>D: decisions first (at most 3), draft, "Will write", picker
-  D->>C: write, 1A 2B
-  C->>G: Write docs/context/PRODUCT.md
-  G-->>C: allow (blocked if it holds a secret)
-  C->>F: file written
-  F-->>R: PostToolUse
-  R-->>D: kickstart ▸ wrote PRODUCT.md, 58 lines, 3 open questions
-  C->>D: next phase, same message
+
+  rect rgb(30, 34, 61)
+    Note over D,C: Research & one-reply draft review
+    D->>C: "I want to build X" (no slash command)
+    C->>D: gate: run the kickoff? (only when auto-selected)
+    C->>C: domain research (generic search terms only)
+    C->>D: decisions first (max 3), draft, "Will write", picker
+    D->>C: write, 1A 2B
+  end
+
+  rect rgb(22, 45, 56)
+    Note over C,R: Guarded write & automatic receipt
+    C->>G: Write docs/context/PRODUCT.md
+    G-->>C: allow (blocked if a secret is detected)
+    C->>F: file written
+    F-->>R: PostToolUse
+    R-->>D: kickstart ▸ wrote PRODUCT.md, 58 lines, 3 open questions
+    C->>D: next phase, same message
+  end
 ```
 
 ## Automatic, and visible
