@@ -63,8 +63,9 @@ user installs it; this plugin does not install tools.
 
 Set `KICKSTART_SECRET_GUARD=off` to switch the guard off for a session.
 `KICKSTART_GUARD_LOG=<path>` appends one JSON line per block or error (time, tool, rule, file
-name, decision), never the value or the command. A file with a fake secret that you still want
-read (a test fixture) goes in `.kickstart/secret-allow`, one path per line.
+name, decision), never the value or the command. A fixture with a fake secret that Claude must read
+needs `KICKSTART_SECRET_GUARD=off`: a list inside the project that Claude could also edit would not
+be a boundary, so there is none.
 
 If the guard itself fails (an unreadable call, an internal error) the call goes through and the
 guard prints one notice per session, "this call was not checked". It cannot announce that it is

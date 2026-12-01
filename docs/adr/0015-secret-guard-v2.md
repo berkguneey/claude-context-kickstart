@@ -34,8 +34,8 @@ Chosen: the allowlist model, plus these additions, all in `hooks/secret_guard.py
 - Grep joins the matcher; a `path` or `glob` that names a secret file is blocked.
 - Named variables (`printenv NAME`, `echo $NAME`, `set`, `export -p`) are blocked when secret-like.
 - A Read of a config file (`application*.yml`, `settings.xml`, shell rc files) is scanned locally
-  and blocked only if it holds a secret; the message gives rule and line, never the value.
-  `.kickstart/secret-allow` lists files to skip.
+  and blocked only if it holds a secret; the message gives rule and line, never the value. There
+  is no allow-list: one inside the project is a file Claude can edit, so it would not be a boundary.
 - More patterns: key/value pairs, JDBC credentials, bearer tokens, `curl -u`, GitLab, npm,
   Atlassian, Azure storage keys. Each prefix was checked against a source (see code comments).
 - A write into a missing directory is checked against the nearest parent; an undecidable check blocks.

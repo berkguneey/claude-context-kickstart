@@ -198,10 +198,6 @@ def run_all() -> None:
     expect("settings.xml with a password blocked", rd(cfg_file("settings.xml", f"<server><password>{HUNTER}</password></server>")), 2)
     expect("settings.xml with an env password allowed", rd(cfg_file("settings-ok.xml", "<server><password>${env.CI_PASSWORD}</password></server>")), 0)
     expect("shell rc with an exported token blocked", rd(cfg_file(".zshrc", f"export GITHUB_TOKEN={GITHUB_TOKEN}\n")), 2)
-    allowed = cfg_file("application-fixture.properties", f"spring.datasource.password={HUNTER}\n")
-    Path(cfg, ".kickstart").mkdir()
-    Path(cfg, ".kickstart", "secret-allow").write_text("# fake fixture\napplication-fixture.properties\n")
-    expect("allow-listed fixture is allowed", rd(allowed), 0)
     expect("reading a file that does not exist is allowed", rd(os.path.join(cfg, "application-none.yml")), 0)
     rc, _, err = run_full("Read", {"file_path": os.path.join(cfg, "application-prod.properties")}, cfg)
     expect("the block message names the line, not the value", 0 if (HUNTER not in err and "line 1" in err) else 1, 0)
@@ -282,30 +278,8 @@ def run_all() -> None:
     expect("Grep brace glob blocked", g(pattern="x", glob="*.{pem,key}"), 2)
     expect("Grep bracket glob blocked", g(pattern="x", glob=".en[v]"), 2)
     expect("Grep brace glob over source allowed", g(pattern="x", glob="*.{py,js}"), 0)
-    ep = tempfile.mkdtemp(prefix="guard-allow-")
-    expect("Claude may not edit the secret allow-list", run("Write", {"file_path": os.path.join(ep, ".kickstart", "secret-allow"), "content": "x"}, ep), 2)
-    outside = tempfile.mkdtemp(prefix="guard-out-")
-    Path(outside, "application.properties").write_text(f"spring.datasource.password={HUNTER}\n")
-    Path(ep, ".kickstart").mkdir()
-    Path(ep, ".kickstart", "secret-allow").write_text("application.properties\n")
-    expect("an allow-list entry does not cover the same name elsewhere", run("Read", {"file_path": os.path.join(outside, "application.properties")}, ep), 2)
     expect("an all-caps literal password is not mistaken for a variable name", w("app.properties", "db.password=ABCD1234\n"), 2)
     expect("an ALL_CAPS variable name is a placeholder", w("app.properties", "db.password=DB_PASSWORD\n"), 0)
-
-    # fifth review round: the allow-list cannot be edited around the Write check
-    al = tempfile.mkdtemp(prefix="guard-al-")
-    Path(al, ".kickstart").mkdir()
-    os.symlink(os.path.join(al, ".kickstart"), os.path.join(al, "link"))
-    wal = lambda pth: run("Edit", {"file_path": pth, "old_string": "a", "new_string": "b"}, al)  # noqa: E731
-    expect("Edit of the allow-list is blocked too", wal(os.path.join(al, ".kickstart", "secret-allow")), 2)
-    expect("a relative path to the allow-list is blocked", wal(".kickstart/secret-allow"), 2)
-    expect("a path with .. segments to the allow-list is blocked", wal(os.path.join(al, "x", "..", ".kickstart", "secret-allow")), 2)
-    expect("a symlinked directory to the allow-list is blocked", wal(os.path.join(al, "link", "secret-allow")), 2)
-    for cmd in ("echo x > .kickstart/secret-allow", "echo x >> .kickstart/secret-allow", "tee .kickstart/secret-allow < in.txt",
-                "cp list .kickstart/secret-allow", "sed -i 's/a/b/' .kickstart/secret-allow", "printf 'a' | dd of=.kickstart/secret-allow"):
-        expect(f"a command that writes the allow-list is blocked: {cmd}", run("Bash", {"command": cmd}, al), 2)
-    expect("reading the allow-list is allowed", run("Bash", {"command": "cat .kickstart/secret-allow"}, al), 0)
-    expect("an unrelated .kickstart file is not the allow-list", wal(os.path.join(al, ".kickstart", "other.json")), 0)
 
     # glob enumeration fails closed
     expect("Grep character class enumerates every member", g(pattern="x", glob="*.[kp][ae][ym]"), 2)
@@ -313,6 +287,12 @@ def run_all() -> None:
     expect("Grep range class can match a secret name", g(pattern="x", glob=".en[a-z]"), 2)
     expect("Grep glob too complex to enumerate is blocked", g(pattern="x", glob="{a,b,c,d}{a,b,c,d}{a,b,c,d}{a,b,c,d}{a,b,c,d}.py"), 2)
     expect("Grep nested braces still expand", g(pattern="x", glob="*.{p{e,x}m,py}"), 2)
+    expect("Grep question-mark glob blocked", g(pattern="x", glob=".en?"), 2)
+    expect("Grep star in the middle blocked", g(pattern="x", glob=".e*v"), 2)
+    expect("Grep star-dot-pem blocked", g(pattern="x", glob="**/*.pem"), 2)
+    expect("Grep bare star allowed", g(pattern="x", glob="*"), 0)
+    expect("Grep star-dot-json allowed", g(pattern="x", glob="**/*.json"), 0)
+    expect("Grep two stars over source allowed", g(pattern="x", glob="*_*.py"), 0)
     expect("Grep ordinary class over source allowed", g(pattern="x", glob="*.[jt]s"), 0)
 
     # ---- switches and robustness
