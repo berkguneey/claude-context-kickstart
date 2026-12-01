@@ -1,0 +1,29 @@
+{
+  "description": "Secret guard (PreToolUse) blocks secrets from entering tracked files, commits and the model's context; receipts (PostToolUse) print one line per context document written. Local, no network. KICKSTART_SECRET_GUARD=off and KICKSTART_RECEIPTS=off disable them.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Read|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/secret_guard.py\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/receipt.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

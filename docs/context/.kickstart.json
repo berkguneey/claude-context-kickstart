@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "mode": "brownfield",
+  "stack": "generic",
+  "phases": {
+    "discover": { "status": "in_progress", "file": "docs/context/PRODUCT.md" },
+    "constraints": { "status": "in_progress", "file": "docs/context/CONSTRAINTS.md" },
+    "architecture": { "status": "in_progress", "file": "docs/context/ARCHITECTURE.md" },
+    "claude-md": { "status": "in_progress", "file": "CLAUDE.md" }
+  },
+  "sync": { "commit": "d4e76aa", "date": "2026-11-30" },
+  "open_questions": 7
+}

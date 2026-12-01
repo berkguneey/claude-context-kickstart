@@ -1,0 +1,7 @@
+{
+  "extraKnownMarketplaces": {
+    "context-kickstart": {
+      "source": { "source": "github", "repo": "berkguneey/claude-context-kickstart" }
+    }
+  }
+}

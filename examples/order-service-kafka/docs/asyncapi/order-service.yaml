@@ -1,0 +1,72 @@
+asyncapi: 3.0.0
+info:
+  title: order-service events (fictional example)
+  version: 1.0.0
+  description: Events published by the fictional Fernhill Market order-service.
+servers:
+  production:
+    host: kafka.example.internal:9093
+    protocol: kafka-secure
+    description: Managed Kafka cluster (example host name).
+channels:
+  orderPlaced:
+    address: order.order.placed.v1
+    description: One message per placed order, keyed by order id.
+    messages:
+      orderPlaced:
+        $ref: '#/components/messages/OrderPlaced'
+operations:
+  publishOrderPlaced:
+    action: send
+    channel:
+      $ref: '#/channels/orderPlaced'
+    summary: order-service publishes a placed order through its outbox.
+components:
+  messages:
+    OrderPlaced:
+      name: OrderPlaced
+      title: Order placed
+      summary: An order was accepted and stored. Delivery is at-least-once; de-duplicate on the eventId header.
+      headers:
+        type: object
+        required: [eventId]
+        properties:
+          eventId:
+            type: string
+            format: uuid
+            description: Unique per event; consumers use it to detect duplicates.
+          traceparent:
+            type: string
+            description: W3C trace context.
+      bindings:
+        kafka:
+          key:
+            type: string
+            description: The order id.
+          bindingVersion: 0.5.0
+      payload:
+        schemaFormat: application/vnd.apache.avro;version=1.9.0
+        schema:
+          type: record
+          name: OrderPlaced
+          namespace: example.fernhill.orders.v1
+          fields:
+            - name: orderId
+              type: string
+            - name: customerId
+              type: string
+            - name: lines
+              type:
+                type: array
+                items:
+                  type: record
+                  name: OrderLine
+                  fields:
+                    - name: sku
+                      type: string
+                    - name: quantity
+                      type: int
+            - name: placedAt
+              type:
+                type: long
+                logicalType: timestamp-millis

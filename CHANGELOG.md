@@ -1,0 +1,59 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - Unreleased
+
+First version. I am still testing it locally, so nothing here is called stable.
+
+### Added
+
+- Plugin `kickstart` and marketplace `context-kickstart`.
+- Ten skills: `kickoff`, `discover`, `constraints`, `architecture`, `adr`, `spec`, `plan`,
+  `claude-md`, `context-sync` and `mvp` (the free-tier MVP path, ADR 0014).
+- Stack packs: `generic`, `java-spring-kafka`, `expo-supabase` and `nextjs-supabase-vercel`.
+  `kickoff` asks what you build with instead of defaulting to `generic`.
+- Document templates, shared interview rules, state file and document conventions. Documents
+  are `status: draft` until you say one is final, and open questions are capped at 8 per
+  document, ranked, with unblocked gaps merged per theme.
+- Draft-first interviews (ADR 0010, ADR 0012): each phase is one reply from you. The message
+  puts at most three decisions first, then the draft with origin tags, then what will be written,
+  then one picker. A question is asked only if its answer changes a document or an ADR and no
+  default will do; team size, deadline, linter and wrapper questions are not asked.
+- Domain research on by default (`references/domain-research.md`): minimums for searches and
+  pages read in full, a coverage tally, no invented figures, unreadable sources reported as
+  unverified. Evidence is saved as dossiers under `docs/research/` (template `RESEARCH.md`).
+- Language policy (ADR 0011): every document is English; the conversation follows the language
+  of the first message.
+- Automatic activation from ordinary prompts with a gate question and a visible tag (ADR 0009),
+  in Markdown only: tag as inline code, bold progress, progress in the picker header chip.
+- Model guidance: light phases suggest a step-down to a Sonnet-class model when the session
+  runs a larger one; never sets a model, never suggests a larger one (ADR 0008).
+- Receipt hook (`hooks/receipt.py`, PostToolUse): prints `kickstart ▸ wrote <path>`, line count
+  and open-question count for every context document written. Verified to arrive as a
+  `system/informational` event in `claude -p` stream-json.
+- Secret guard (`hooks/secret_guard.py`, PreToolUse), `references/secrets-safety.md` and
+  `templates/env.example` (ADR 0013). Verified live: a token written to `README.md` and to an
+  unignored `.env.local` was blocked.
+- Optional plugin `engineering-rules`: eight book-derived rule skills from
+  `ciembor/agent-rules-books` (MIT), listed in the marketplace and pinned to one upstream
+  commit, not copied (ADR 0007).
+- Interview rules for delegation ("you choose") and headless runs; `covers-planned` front
+  matter for greenfield documents; `open_questions` derived with a grep by `context-sync`.
+- Ten trigger evals under `plugins/kickstart/evals/` (written, not run).
+- Fictional example `examples/order-service-kafka`.
+- `scripts/validate` and a GitHub Actions workflow that also runs the hook tests
+  (`scripts/test_secret_guard.py`, 46 cases; `scripts/test_receipt.py`, 11).
+- `scripts/e2e/`: run a headless kickoff against an empty folder and score it
+  (`scorecard.py`: English, budgets, statuses, derived count, dossiers, receipts, tag, searches,
+  pages read, number of replies).
+- This repository's own context documents under `docs/`, drafted from the skills' own steps.
+
+### Known limitations
+
+- Three scripted headless runs, no interactive session: how the receipt is drawn interactively,
+  automatic activation, the `mvp` build mode and brownfield mode are not verified.
+- The secret guard knows well-known formats only and cannot parse every shell construct.
+- The AsyncAPI example was not linted with the AsyncAPI CLI.

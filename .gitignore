@@ -1,0 +1,6 @@
+.DS_Store
+*.log
+.claude/settings.local.json
+CLAUDE.local.md
+node_modules/
+__pycache__/

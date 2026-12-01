@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="t">
+  <title id="t">claude-context-kickstart: interview first, durable project context second</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b1e3d"/>
+      <stop offset="1" stop-color="#0d0f1f"/>
+    </linearGradient>
+    <linearGradient id="go" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f08a63"/>
+      <stop offset="1" stop-color="#d4623a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <g transform="translate(96 144) scale(0.70)">
+    <rect width="512" height="512" rx="112" fill="#2d3159"/>
+    <path d="M148 92h156l76 76v224a28 28 0 0 1-28 28H148a28 28 0 0 1-28-28V120a28 28 0 0 1 28-28z" fill="#f6f3ee"/>
+    <path d="M304 92v48a28 28 0 0 0 28 28h48z" fill="#d9d3c8"/>
+    <rect x="152" y="132" width="104" height="18" rx="9" fill="#2d3159"/>
+    <g fill="none" stroke="#2d3159" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path d="M154 204l12 12 22-26"/><path d="M154 260l12 12 22-26"/></g>
+    <g fill="#b9b2a6"><rect x="208" y="196" width="140" height="14" rx="7"/><rect x="208" y="252" width="110" height="14" rx="7"/><rect x="208" y="308" width="124" height="14" rx="7"/></g>
+    <circle cx="171" cy="315" r="17" fill="none" stroke="#d4623a" stroke-width="10"/>
+    <circle cx="368" cy="368" r="92" fill="url(#go)"/>
+    <circle cx="368" cy="368" r="92" fill="none" stroke="#2d3159" stroke-width="14"/>
+    <path d="M344 318l62 50-62 50z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/>
+  </g>
+  <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="504" y="236" font-size="62" font-weight="700" fill="#f6f3ee">claude-context-kickstart</text>
+    <text x="504" y="300" font-size="34" fill="#c9c6dd">Interview first. Durable project context second.</text>
+    <g font-size="24" font-weight="600" fill="#f6f3ee">
+      <rect x="504" y="352" width="156" height="48" rx="24" fill="#2d3159"/><text x="582" y="384" text-anchor="middle">PRODUCT</text>
+      <rect x="672" y="352" width="200" height="48" rx="24" fill="#2d3159"/><text x="772" y="384" text-anchor="middle">CONSTRAINTS</text>
+      <rect x="884" y="352" width="212" height="48" rx="24" fill="#2d3159"/><text x="990" y="384" text-anchor="middle">ARCHITECTURE</text>
+      <rect x="504" y="412" width="100" height="48" rx="24" fill="#2d3159"/><text x="554" y="444" text-anchor="middle">ADRs</text>
+      <rect x="616" y="412" width="124" height="48" rx="24" fill="#2d3159"/><text x="678" y="444" text-anchor="middle">specs</text>
+      <rect x="752" y="412" width="232" height="48" rx="24" fill="#d4623a"/><text x="868" y="444" text-anchor="middle">lean CLAUDE.md</text>
+    </g>
+    <text x="504" y="520" font-size="24" fill="#8f8cab">A Claude Code plugin. You decide, Claude writes.</text>
+  </g>
+</svg>

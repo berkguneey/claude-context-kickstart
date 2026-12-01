@@ -1,0 +1,704 @@
+#!/usr/bin/env python3
+"""Validate the repository: manifests, skills, links, placeholders, docs.
+
+Usage: scripts/validate [--cli]
+
+Exit code 0 when no errors were found, 1 otherwise. Warnings never fail the run.
+--cli additionally runs `claude plugin validate` when the `claude` binary exists
+(it is the authoritative manifest check; this script covers what it does not).
+
+Standard library only. PyYAML is used for front matter when installed, with a
+small fallback parser otherwise.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+errors: list[str] = []
+warnings: list[str] = []
+
+
+def err(path: Path | str, msg: str) -> None:
+    errors.append(f"{rel(path)}: {msg}")
+
+
+def warn(path: Path | str, msg: str) -> None:
+    warnings.append(f"{rel(path)}: {msg}")
+
+
+def confined(base: Path, raw: str) -> Path | None:
+    """Resolve `raw` against `base`; None when it is empty, absolute, or lands
+    outside the repository (including through a symlink).
+
+    Paths come from files in the repository under test, so they are untrusted:
+    a pull request must not be able to make CI read or probe files elsewhere.
+    """
+    if not raw or Path(raw).is_absolute():
+        return None
+    resolved = (base / raw).resolve()
+    try:
+        resolved.relative_to(ROOT)
+    except ValueError:
+        return None
+    return resolved
+
+
+def rel(path: Path | str) -> str:
+    p = Path(path)
+    try:
+        return str(p.resolve().relative_to(ROOT))
+    except ValueError:
+        return str(p)
+
+
+# --------------------------------------------------------------------------
+# Front matter
+# --------------------------------------------------------------------------
+
+try:
+    import yaml  # type: ignore
+except ImportError:  # pragma: no cover - exercised only without PyYAML
+    yaml = None
+
+
+def split_front_matter(text: str) -> tuple[str | None, str]:
+    """Return (front matter text, body). Front matter must start on line 1."""
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return None, text
+    for i in range(1, len(lines)):
+        if lines[i].strip() == "---":
+            return "\n".join(lines[1:i]), "\n".join(lines[i + 1:])
+    return None, text
+
+
+def parse_front_matter(fm: str) -> dict:
+    if yaml is not None:
+        try:
+            data = yaml.safe_load(fm)
+        except yaml.YAMLError:
+            return {"__invalid__": True}
+        return data if isinstance(data, dict) else {}
+    out: dict = {}
+    key = None
+    for raw in fm.split("\n"):
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        if raw.startswith((" ", "\t")) or raw.lstrip().startswith("- "):
+            if key is not None:
+                item = raw.strip()
+                if item.startswith("- "):
+                    if not isinstance(out.get(key), list):
+                        out[key] = []
+                    out[key].append(item[2:].strip().strip('"').strip("'"))
+            continue
+        m = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", raw)
+        if m:
+            key, val = m.group(1), m.group(2)
+            val = re.sub(r"\s+#.*$", "", val).strip()
+            out[key] = val.strip('"').strip("'") if val else []
+    return out
+
+
+# --------------------------------------------------------------------------
+# File discovery
+# --------------------------------------------------------------------------
+
+SKIP_DIRS = {".git", "node_modules", "__pycache__"}
+
+
+def all_files() -> list[Path]:
+    """Every regular file under ROOT. Symlinks are errors and never followed:
+    the repository under test is untrusted input, and a link must not make this
+    script read files outside the checkout."""
+    out = []
+    for base, dirs, files in os.walk(ROOT, followlinks=False):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for name in dirs + files:
+            full = Path(base) / name
+            if full.is_symlink():
+                err(full, "symlinks are not allowed in this repository")
+            elif name in files:
+                out.append(full)
+    return sorted(out)
+
+
+FILES = all_files()
+MD_FILES = [p for p in FILES if p.suffix == ".md"]
+
+
+def is_template(p: Path) -> bool:
+    parts = p.relative_to(ROOT).parts
+    return "templates" in parts
+
+
+def read(p: Path) -> str:
+    """Read a file inside the repository; refuse symlinks and escapes."""
+    try:
+        inside = p.resolve().relative_to(ROOT) is not None
+    except ValueError:
+        inside = False
+    if p.is_symlink() or not inside:
+        err(p, "refusing to read a symlink or a path outside the repository")
+        return ""
+    return p.read_text(encoding="utf-8")
+
+
+def strip_fences(text: str) -> str:
+    """Remove fenced code blocks so prose checks ignore them."""
+    out, fenced = [], False
+    for line in text.split("\n"):
+        if re.match(r"^\s*(```|~~~)", line):
+            fenced = not fenced
+            continue
+        if not fenced:
+            out.append(line)
+    return "\n".join(out)
+
+
+# --------------------------------------------------------------------------
+# Manifests
+# --------------------------------------------------------------------------
+
+def check_manifests() -> list[Path]:
+    plugin_dirs: list[Path] = []
+    mp = ROOT / ".claude-plugin" / "marketplace.json"
+    if not mp.exists():
+        err(mp, "missing marketplace.json")
+        return plugin_dirs
+    try:
+        market = json.loads(read(mp))
+    except json.JSONDecodeError as e:
+        err(mp, f"invalid JSON: {e}")
+        return plugin_dirs
+    for field in ("name", "owner", "plugins"):
+        if field not in market:
+            err(mp, f"missing required field '{field}'")
+    if not isinstance(market.get("owner"), dict) or "name" not in market.get("owner", {}):
+        err(mp, "owner.name is required")
+    for entry in market.get("plugins", []):
+        name, source = entry.get("name"), entry.get("source")
+        if not name or not source:
+            err(mp, f"plugin entry needs name and source: {entry}")
+            continue
+        if isinstance(source, str):
+            pdir = confined(ROOT, source)
+            if pdir is None:
+                err(mp, f"source for '{name}' must be a relative path inside the repository")
+                continue
+            pj = pdir / ".claude-plugin" / "plugin.json"
+            if not pj.exists():
+                err(mp, f"source for '{name}' has no .claude-plugin/plugin.json")
+                continue
+            try:
+                manifest = json.loads(read(pj))
+            except json.JSONDecodeError as e:
+                err(pj, f"invalid JSON: {e}")
+                continue
+            if manifest.get("name") != name:
+                err(pj, f"manifest name '{manifest.get('name')}' differs from marketplace entry '{name}'")
+            for field in ("version", "description", "license", "author"):
+                if field not in manifest:
+                    warn(pj, f"missing recommended field '{field}'")
+            if "version" in entry:
+                warn(mp, f"entry '{name}' sets version; plugin.json takes precedence")
+            plugin_dirs.append(pdir)
+        elif isinstance(source, dict):
+            # Third-party plugins are listed, never vendored. A branch or tag can
+            # move, so anything not pinned to a full commit could change under
+            # users who installed this marketplace (see ADR 0007).
+            if source.get("source") in ("github", "url", "git-subdir"):
+                if not re.fullmatch(r"[0-9a-f]{40}", str(source.get("sha", ""))):
+                    err(mp, f"external source for '{name}' must pin a full 40-character sha")
+            else:
+                warn(mp, f"source type for '{name}' is not checked for pinning")
+    return plugin_dirs
+
+
+# --------------------------------------------------------------------------
+# Skills
+# --------------------------------------------------------------------------
+
+KNOWN_KEYS = {
+    "name", "description", "when_to_use", "argument-hint", "arguments",
+    "disable-model-invocation", "user-invocable", "allowed-tools",
+    "disallowed-tools", "model", "effort", "context", "agent", "background",
+    "hooks", "paths", "shell", "metadata", "license", "compatibility",
+}
+RULES_HEADING = "## Interview rules (binding)"
+PRESENCE_HEADING = "## Presence (binding)"
+
+
+def check_skills(plugin_dirs: list[Path]) -> None:
+    for pdir in plugin_dirs:
+        skills_dir = pdir / "skills"
+        if not skills_dir.is_dir():
+            err(pdir, "plugin has no skills/ directory")
+            continue
+        for sdir in sorted(p for p in skills_dir.iterdir() if p.is_dir()):
+            skill = sdir / "SKILL.md"
+            if not skill.exists():
+                err(sdir, "missing SKILL.md")
+                continue
+            text = read(skill)
+            fm_text, body = split_front_matter(text)
+            if fm_text is None:
+                err(skill, "front matter must start on line 1 and be closed with ---")
+                continue
+            try:
+                fm = parse_front_matter(fm_text)
+            except Exception as e:  # noqa: BLE001
+                err(skill, f"front matter does not parse: {e}")
+                continue
+            if fm.get("name") != sdir.name:
+                err(skill, f"name '{fm.get('name')}' must equal directory '{sdir.name}'")
+            desc = fm.get("description")
+            if not isinstance(desc, str) or not desc.strip():
+                err(skill, "description is missing or empty")
+            else:
+                combined = desc + str(fm.get("when_to_use", ""))
+                if len(combined) > 1536:
+                    err(skill, f"description + when_to_use is {len(combined)} chars; cap is 1536")
+                if "<" in desc or ">" in desc:
+                    err(skill, "description contains angle brackets, which render as &lt; and &gt;")
+                if len(desc) < 80:
+                    warn(skill, "description is short; add trigger phrases so it is selected reliably")
+            if fm.get("__invalid__"):
+                err(skill, "front matter is not valid YAML")
+                continue
+            for key in fm:
+                if key not in KNOWN_KEYS:
+                    err(skill, f"unknown front matter key '{key}' (Claude Code ignores it silently)")
+            n = len(text.rstrip("\n").split("\n"))
+            if n > 500:
+                err(skill, f"{n} lines; limit is 500")
+            if RULES_HEADING not in text:
+                err(skill, f"missing '{RULES_HEADING}' section; every skill embeds the interview rules")
+            if sdir.name in ("discover", "constraints", "architecture", "spec", "plan", "claude-md", "adr") and "review-and-write.md" not in text:
+                err(skill, "must follow references/review-and-write.md (one reply per phase)")
+            if "language of their first message" not in text:
+                err(skill, "missing the language bullet in the Presence section (documents English, conversation in the user's language)")
+            if PRESENCE_HEADING not in text:
+                err(skill, f"missing '{PRESENCE_HEADING}' section; every skill shows the tag, gate and receipts")
+            elif text.index(PRESENCE_HEADING) > 6000:
+                # Compaction keeps only the start of an invoked skill, so the
+                # rules that must survive a long session belong near the top.
+                warn(skill, "Presence section starts late in the file; keep it near the top")
+
+
+def check_stacks(plugin_dirs: list[Path]) -> None:
+    required = [
+        "Detect", "Discover", "Constraints add-ons", "Questions", "ADR seeds",
+        "Architecture sections", "Spec prompts", "Verify", "Drift signals",
+        "CLAUDE.md conventions",
+    ]
+    for pdir in plugin_dirs:
+        stacks = pdir / "stacks"
+        if not stacks.is_dir():
+            err(pdir, "plugin has no stacks/ directory")
+            continue
+        for f in sorted(stacks.glob("*.md")):
+            text = read(f)
+            for sec in required:
+                if not re.search(rf"^## {re.escape(sec)}\s*$", text, re.M):
+                    err(f, f"stack pack is missing section '## {sec}'")
+
+
+# --------------------------------------------------------------------------
+# Links, placeholders, paths, secrets
+# --------------------------------------------------------------------------
+
+LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+PLUGIN_ROOT_RE = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/([A-Za-z0-9_./-]+)")
+
+
+def plugin_root_of(p: Path, plugin_dirs: list[Path]) -> Path | None:
+    for d in plugin_dirs:
+        try:
+            p.resolve().relative_to(d)
+            return d
+        except ValueError:
+            continue
+    return None
+
+
+def check_links(plugin_dirs: list[Path]) -> None:
+    for p in MD_FILES:
+        text = strip_fences(read(p))
+        for m in LINK_RE.finditer(text):
+            target = m.group(1)
+            if re.match(r"^[a-z][a-z0-9+.-]*:", target) or target.startswith("#"):
+                continue
+            path_part = target.split("#", 1)[0]
+            if not path_part or any(c in path_part for c in "<>*{}"):
+                continue
+            resolved = confined(p.parent, path_part)
+            if resolved is None:
+                err(p, f"link escapes the repository: {target}")
+            elif not resolved.exists():
+                err(p, f"broken relative link: {target}")
+        proot = plugin_root_of(p, plugin_dirs)
+        for m in PLUGIN_ROOT_RE.finditer(text):
+            sub = m.group(1).rstrip(".")
+            if any(c in sub for c in "<>*{}"):
+                continue
+            if proot is None:
+                warn(p, f"uses ${{CLAUDE_PLUGIN_ROOT}}/{sub} outside a plugin directory")
+            else:
+                target = confined(proot, sub)
+                if target is None or not target.exists():
+                    err(p, f"${{CLAUDE_PLUGIN_ROOT}}/{sub} does not exist in the plugin")
+
+
+PLACEHOLDER_RE = re.compile(r"\b(TODO|TBD|FIXME|XXX)\b|lorem ipsum|\{\{[^}]*\}\}", re.I)
+
+
+def check_placeholders() -> None:
+    for p in MD_FILES:
+        parts = p.relative_to(ROOT).parts
+        if is_template(p) or parts[0] == ".git":
+            continue
+        for i, line in enumerate(read(p).split("\n"), 1):
+            if PLACEHOLDER_RE.search(line):
+                err(p, f"line {i}: placeholder left behind: {line.strip()[:80]}")
+
+
+PATH_PATTERNS = [
+    (re.compile(r"/Users/[A-Za-z0-9_.-]+"), "machine-specific macOS path"),
+    (re.compile(r"/home/[A-Za-z0-9_.-]+"), "machine-specific Linux path"),
+    (re.compile(r"[A-Za-z]:\\\\?Users\\\\?[A-Za-z0-9_.-]+"), "machine-specific Windows path"),
+]
+SECRET_PATTERNS = [
+    (re.compile(r"AKIA[0-9A-Z]{16}"), "AWS access key id"),
+    (re.compile(r"gh[pousr]_[A-Za-z0-9]{30,}"), "GitHub token"),
+    (re.compile(r"sk-[A-Za-z0-9_-]{30,}"), "API key"),
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "private key"),
+    (re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}"), "Slack token"),
+]
+TEXT_SUFFIXES = {".md", ".json", ".yml", ".yaml", ".txt", ".toml", ""}
+
+
+def check_hygiene() -> None:
+    me = Path(__file__).resolve()
+    for p in FILES:
+        if p.resolve() == me or p.suffix not in TEXT_SUFFIXES and p.name != "validate":
+            continue
+        try:
+            text = read(p)
+        except UnicodeDecodeError:
+            continue
+        for pat, label in PATH_PATTERNS + SECRET_PATTERNS:
+            m = pat.search(text)
+            if m:
+                err(p, f"{label}: {m.group(0)[:40]}")
+
+
+# --------------------------------------------------------------------------
+# Generated-document checks (examples/ and this repo's own docs/)
+# --------------------------------------------------------------------------
+
+DOC_BUDGET = {"product": 80, "constraints": 80, "architecture": 150}
+
+
+def doc_roots() -> list[Path]:
+    roots = [ROOT]
+    ex = ROOT / "examples"
+    if ex.is_dir():
+        roots += [d for d in sorted(ex.iterdir()) if d.is_dir()]
+    return roots
+
+
+def check_context_docs(root: Path) -> None:
+    ctx = root / "docs" / "context"
+    if not ctx.is_dir():
+        return
+    for f in sorted(ctx.glob("*.md")):
+        fm_text, _ = split_front_matter(read(f))
+        if fm_text is None:
+            err(f, "context document needs front matter")
+            continue
+        fm = parse_front_matter(fm_text)
+        kind = fm.get("doc")
+        if kind not in DOC_BUDGET:
+            err(f, f"front matter 'doc' must be one of {sorted(DOC_BUDGET)}")
+            continue
+        if fm.get("status") not in ("draft", "confirmed"):
+            err(f, "status must be draft or confirmed")
+        if not fm.get("last-reviewed"):
+            err(f, "last-reviewed is required")
+        if "covers" not in fm:
+            err(f, "covers is required (empty list for intent-only docs)")
+        n = len(read(f).rstrip("\n").split("\n"))
+        if n > DOC_BUDGET[kind]:
+            err(f, f"{n} lines exceeds the {DOC_BUDGET[kind]}-line budget for {kind}")
+        if not re.search(r"^## Open Questions\s*$", read(f), re.M):
+            err(f, "missing '## Open Questions' section")
+        open_qs = len(re.findall(r"^- \[ \]", read(f), re.M))
+        if open_qs > 8:
+            warn(f, f"{open_qs} unticked Open Questions; keep at most 8, ranked, merging gaps that nothing blocks yet")
+        if fm.get("status") == "confirmed" and open_qs:
+            err(f, f"status is confirmed but {open_qs} Open Question(s) are unticked; a document with open questions is a draft")
+
+
+def check_claude_md(root: Path) -> None:
+    f = root / "CLAUDE.md"
+    if not f.exists():
+        return
+    lines = read(f).rstrip("\n").split("\n")
+    if len(lines) > 100:
+        err(f, f"{len(lines)} lines; lean CLAUDE.md limit is 100")
+    total = len(lines)
+    fenced = False
+    for line in lines:
+        if re.match(r"^\s*(```|~~~)", line):
+            fenced = not fenced
+        if fenced:
+            continue
+        m = re.match(r"^@(\S+)\s*$", line)
+        if m:
+            target = confined(f.parent, m.group(1))
+            if target is None or not target.is_file():
+                err(f, f"import does not resolve inside the repository: @{m.group(1)}")
+            else:
+                total += len(read(target).rstrip("\n").split("\n"))
+    if total > 250:
+        warn(f, f"CLAUDE.md plus imports is {total} lines (guideline: 250)")
+
+
+def check_adrs(root: Path) -> None:
+    adr_dir = root / "docs" / "adr"
+    if not adr_dir.is_dir():
+        return
+    files = sorted(adr_dir.glob("[0-9][0-9][0-9][0-9]-*.md"))
+    by_num = {f.name[:4]: f for f in files}
+    statuses = {"proposed", "accepted", "rejected", "deprecated"}
+    for f in files:
+        fm_text, _ = split_front_matter(read(f))
+        if fm_text is None:
+            err(f, "ADR needs front matter")
+            continue
+        fm = parse_front_matter(fm_text)
+        status = str(fm.get("status", ""))
+        m = re.match(r"^superseded by ADR-(\d{4})$", status)
+        if status not in statuses and not m:
+            err(f, f"invalid status '{status}'")
+        if m:
+            successor = by_num.get(m.group(1))
+            if successor is None:
+                err(f, f"superseded by ADR-{m.group(1)} which does not exist")
+            else:
+                sfm = parse_front_matter(split_front_matter(read(successor))[0] or "")
+                if f"ADR-{f.name[:4]}" not in str(sfm.get("supersedes", "")):
+                    err(successor, f"must declare supersedes: ADR-{f.name[:4]}")
+        if len(read(f).rstrip("\n").split("\n")) > 60:
+            err(f, "ADR exceeds the 60-line budget")
+
+
+def check_specs(root: Path) -> None:
+    sdir = root / "docs" / "specs"
+    if not sdir.is_dir():
+        return
+    for f in sorted(sdir.glob("[0-9][0-9][0-9]-*.md")):
+        if f.name.endswith(".plan.md"):
+            fm_text, body = split_front_matter(read(f))
+            fm = parse_front_matter(fm_text or "")
+            spec = confined(root, str(fm.get("plan-for", "")))
+            if spec is None or not spec.is_file():
+                err(f, f"plan-for does not point to an existing spec: {fm.get('plan-for')}")
+                continue
+            acs = set(re.findall(r"^### (AC-\d+)", read(spec), re.M))
+            covered = set(re.findall(r"AC-\d+", body))
+            missing = acs - covered
+            if missing:
+                err(f, f"acceptance criteria not covered by any slice: {sorted(missing)}")
+            continue
+        fm_text, body = split_front_matter(read(f))
+        if fm_text is None:
+            err(f, "spec needs front matter")
+            continue
+        fm = parse_front_matter(fm_text)
+        if fm.get("status") not in ("draft", "approved", "implemented", "dropped"):
+            err(f, "status must be draft, approved, implemented or dropped")
+        blocks = re.split(r"^### (AC-\d+)\s*$", body, flags=re.M)
+        if len(blocks) < 3:
+            err(f, "spec has no acceptance criteria")
+        for i in range(1, len(blocks), 2):
+            crit = blocks[i + 1]
+            for kw in ("Given", "When", "Then"):
+                if not re.search(rf"^{kw}\b", crit, re.M):
+                    err(f, f"{blocks[i]} lacks a '{kw}' line")
+            if len(re.findall(r"^When\b", crit, re.M)) > 1:
+                err(f, f"{blocks[i]} has more than one When")
+        if len(read(f).rstrip("\n").split("\n")) > 150:
+            err(f, "spec exceeds the 150-line budget")
+
+
+def check_state(root: Path) -> None:
+    f = root / "docs" / "context" / ".kickstart.json"
+    if not f.exists():
+        return
+    try:
+        state = json.loads(read(f))
+    except json.JSONDecodeError as e:
+        err(f, f"invalid JSON: {e}")
+        return
+    if state.get("version") != 1:
+        err(f, "version must be 1")
+    if state.get("mode") not in ("greenfield", "brownfield"):
+        err(f, "mode must be greenfield or brownfield")
+    for name, ph in state.get("phases", {}).items():
+        if ph.get("status") not in ("pending", "in_progress", "done", "skipped"):
+            err(f, f"phase '{name}' has invalid status")
+        if ph.get("status") == "done":
+            if not ph.get("confirmed"):
+                err(f, f"phase '{name}' is done without a confirmed date")
+            phase_file = confined(root, str(ph.get("file", "")))
+            if phase_file is None or not phase_file.exists():
+                err(f, f"phase '{name}' file does not exist: {ph.get('file')}")
+
+
+def check_evals(plugin_dirs: list[Path]) -> None:
+    for pdir in plugin_dirs:
+        edir = pdir / "evals"
+        if not edir.is_dir():
+            warn(pdir, "no evals/ directory; trigger behaviour is unmeasured")
+            continue
+        cases = sorted(d for d in edir.iterdir() if d.is_dir())
+        if not cases:
+            err(edir, "evals/ has no case directories")
+        for case in cases:
+            if not (case / "prompt.md").is_file():
+                err(case, "eval case needs prompt.md")
+            graders = sorted((case / "graders").glob("*.md")) if (case / "graders").is_dir() else []
+            if not graders:
+                err(case, "eval case needs at least one file in graders/")
+            for g in graders:
+                fm_text, _ = split_front_matter(read(g))
+                fm = parse_front_matter(fm_text or "")
+                if not fm.get("type"):
+                    err(g, "grader front matter needs a type")
+        tags = " ".join(read(c / "prompt.md") for c in cases if (c / "prompt.md").is_file())
+        if "positive" not in tags or "negative" not in tags:
+            warn(edir, "evals should include both positive and negative trigger cases")
+
+
+def check_changelog_version(plugin_dirs: list[Path]) -> None:
+    """The newest CHANGELOG entry and plugin.json must carry the same version.
+
+    plugin.json pins `version`, and Claude Code keeps users on a cached copy of
+    a pinned version, so an unbumped change never reaches anyone. Requiring the
+    two to match makes the bump hard to forget."""
+    cl = ROOT / "CHANGELOG.md"
+    if not cl.is_file():
+        return
+    m = re.search(r"^## \[(\d+\.\d+\.\d+[^\]]*)\]", read(cl), re.M)
+    if not m:
+        err(cl, "no '## [x.y.z]' heading found")
+        return
+    for pdir in plugin_dirs:
+        pj = pdir / ".claude-plugin" / "plugin.json"
+        try:
+            version = json.loads(read(pj)).get("version")
+        except (json.JSONDecodeError, OSError):
+            continue
+        if version and version != m.group(1):
+            err(cl, f"newest entry is {m.group(1)} but {rel(pj)} is {version}; bump both together")
+
+
+TURKISH_LETTERS = re.compile("[\u011f\u011e\u015f\u015e\u0131\u0130]")  # g-breve, s-cedilla, dotless i, dotted I
+
+
+def check_english() -> None:
+    """Documents are English (ADR 0011). README.tr.md is Turkish by design."""
+    for p in MD_FILES:
+        if p.name == "README.tr.md" or "evals" in p.relative_to(ROOT).parts:
+            continue  # Turkish by design: the summary, and eval prompts (test input, not documents)
+        for i, line in enumerate(read(p).split("\n"), 1):
+            if TURKISH_LETTERS.search(line):
+                err(p, f"line {i}: Turkish letters; documents must be English (ADR 0011)")
+                break
+
+
+def check_research(root: Path) -> None:
+    rdir = root / "docs" / "research"
+    if not rdir.is_dir():
+        return
+    for f in sorted(rdir.glob("[0-9][0-9][0-9]-*.md")):
+        fm_text, _ = split_front_matter(read(f))
+        if fm_text is None:
+            err(f, "research dossier needs front matter")
+            continue
+        fm = parse_front_matter(fm_text)
+        if fm.get("doc") != "research":
+            err(f, "front matter 'doc' must be research")
+        if fm.get("status") not in ("draft", "confirmed"):
+            err(f, "status must be draft or confirmed")
+        for key in ("date", "topic"):
+            if not fm.get(key):
+                err(f, f"front matter '{key}' is required")
+        if len(read(f).rstrip("\n").split("\n")) > 150:
+            err(f, "research dossier exceeds the 150-line budget")
+        body = read(f)
+        for heading in ("## Method and limits", "## What the sources do not say"):
+            if heading not in body:
+                err(f, f"research dossier is missing '{heading}'")
+
+
+# --------------------------------------------------------------------------
+
+def run_cli() -> None:
+    claude = shutil.which("claude")
+    if not claude:
+        warn("scripts/validate", "--cli requested but `claude` is not on PATH; skipped")
+        return
+    for target in (".", "plugins/kickstart"):
+        proc = subprocess.run(
+            [claude, "plugin", "validate", target, "--strict"],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+        if proc.returncode != 0:
+            err(f"claude plugin validate {target}", (proc.stdout + proc.stderr).strip()[-600:])
+        else:
+            print(f"ok   claude plugin validate {target} --strict")
+
+
+def main() -> int:
+    plugin_dirs = check_manifests()
+    check_skills(plugin_dirs)
+    check_stacks(plugin_dirs)
+    check_evals(plugin_dirs)
+    check_changelog_version(plugin_dirs)
+    check_links(plugin_dirs)
+    check_placeholders()
+    check_english()
+    check_hygiene()
+    for root in doc_roots():
+        check_context_docs(root)
+        check_claude_md(root)
+        check_adrs(root)
+        check_specs(root)
+        check_state(root)
+        check_research(root)
+    if "--cli" in sys.argv:
+        run_cli()
+
+    for w in warnings:
+        print(f"warn {w}")
+    for e in errors:
+        print(f"FAIL {e}")
+    n_skills = sum(len(list((d / "skills").glob("*/SKILL.md"))) for d in plugin_dirs if (d / "skills").is_dir())
+    print(f"\nchecked {len(MD_FILES)} markdown files, {n_skills} skills: "
+          f"{len(errors)} error(s), {len(warnings)} warning(s)")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

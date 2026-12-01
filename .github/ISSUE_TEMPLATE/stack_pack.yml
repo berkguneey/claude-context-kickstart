@@ -1,0 +1,29 @@
+name: Stack pack or question proposal
+description: Propose a new stack pack or a missing question in an existing one.
+labels: [enhancement, stack-pack]
+body:
+  - type: input
+    id: stack
+    attributes:
+      label: Stack
+      placeholder: "for example TypeScript services, Python and FastAPI, Go"
+    validations:
+      required: true
+  - type: textarea
+    id: decisions
+    attributes:
+      label: Decisions a developer in this stack must make
+      description: Decision points that deserve a question or an ADR. Say what is hard to reverse.
+    validations:
+      required: true
+  - type: textarea
+    id: signals
+    attributes:
+      label: How to detect it in an existing repository
+      description: Files, dependencies or configuration that identify the stack.
+  - type: checkboxes
+    id: willing
+    attributes:
+      label: Contribution
+      options:
+        - label: I can draft the pack (see CONTRIBUTING.md)

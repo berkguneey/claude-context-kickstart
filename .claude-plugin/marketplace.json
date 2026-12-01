@@ -1,0 +1,38 @@
+{
+  "name": "context-kickstart",
+  "description": "Interview-driven project context for Claude Code, plus an optional set of book-derived engineering rule skills.",
+  "owner": {
+    "name": "claude-context-kickstart contributors",
+    "url": "https://github.com/berkguneey/claude-context-kickstart"
+  },
+  "plugins": [
+    {
+      "name": "kickstart",
+      "source": "./plugins/kickstart",
+      "description": "Guided kickoff interviews that turn a new or existing project into durable, reviewable context docs.",
+      "category": "productivity",
+      "tags": ["planning", "adr", "specs", "claude-md", "onboarding"]
+    },
+    {
+      "name": "engineering-rules",
+      "source": {
+        "source": "github",
+        "repo": "ciembor/agent-rules-books",
+        "sha": "893a88a6fce3a80c565bf39ac65021b43a8b2990"
+      },
+      "description": "Optional. Third-party, MIT-licensed rule sets distilled from programming books (Clean Code, Refactoring, Clean Architecture, A Philosophy of Software Design, DDD Distilled, Designing Data-Intensive Applications, Release It!, Working Effectively with Legacy Code), pinned to one upstream commit.",
+      "category": "development",
+      "tags": ["clean-code", "refactoring", "architecture", "database", "system-design"],
+      "skills": [
+        "./clean-code",
+        "./refactoring",
+        "./clean-architecture",
+        "./a-philosophy-of-software-design",
+        "./domain-driven-design-distilled",
+        "./designing-data-intensive-applications",
+        "./release-it",
+        "./working-effectively-with-legacy-code"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "kickstart",
+  "displayName": "Kickstart",
+  "version": "0.1.0",
+  "description": "Elicitation-first project kickoff: Claude interviews you, you decide, and it writes product brief, constraints, architecture, ADRs, specs, plans and a lean CLAUDE.md.",
+  "author": {
+    "name": "claude-context-kickstart contributors",
+    "url": "https://github.com/berkguneey/claude-context-kickstart"
+  },
+  "homepage": "https://github.com/berkguneey/claude-context-kickstart",
+  "repository": "https://github.com/berkguneey/claude-context-kickstart",
+  "license": "MIT",
+  "keywords": ["kickoff", "interview", "adr", "spec", "architecture", "claude-md", "spring", "kafka"]
+}

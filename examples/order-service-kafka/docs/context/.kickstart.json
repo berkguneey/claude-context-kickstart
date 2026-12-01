@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "mode": "greenfield",
+  "stack": "java-spring-kafka",
+  "phases": {
+    "discover": { "status": "done", "file": "docs/context/PRODUCT.md", "confirmed": "2026-03-02" },
+    "constraints": { "status": "done", "file": "docs/context/CONSTRAINTS.md", "confirmed": "2026-03-02" },
+    "architecture": { "status": "done", "file": "docs/context/ARCHITECTURE.md", "confirmed": "2026-03-09" },
+    "claude-md": { "status": "done", "file": "CLAUDE.md", "confirmed": "2026-03-09" }
+  },
+  "sync": { "commit": "a1b2c3d", "date": "2026-04-20" },
+  "open_questions": 8
+}

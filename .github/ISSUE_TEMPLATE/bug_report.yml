@@ -1,0 +1,38 @@
+name: Bug or interview misbehaviour
+description: A skill guessed, skipped confirmation, overwrote a file, or produced a wrong document.
+labels: [bug]
+body:
+  - type: dropdown
+    id: skill
+    attributes:
+      label: Skill
+      options: [kickoff, discover, constraints, architecture, adr, spec, plan, claude-md, context-sync, other]
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong
+      options:
+        - Asked many questions instead of proposing a draft
+        - Presented a proposal or research as the user's decision
+        - Guessed instead of recording an open question
+        - Wrote or changed a file without confirmation
+        - Overwrote or edited an existing file
+        - Edited an accepted ADR
+        - Wrong or missing content in a document
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Paste the relevant part of the conversation. Remove anything private.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Claude Code version and plugin version
+      placeholder: "output of `claude --version` and `claude plugin list`"
