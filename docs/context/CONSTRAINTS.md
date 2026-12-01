@@ -66,7 +66,8 @@ None stated.
 | :- | :- | :- |
 | Claude Code plugin system | given | the distribution target |
 | `AskUserQuestion` tool | optional | skills fall back to plain text without it |
-| Hooks and MCP servers | banned in v0.1 | keep the install side-effect free (ADR 0006) |
+| Hooks and scripts | allowed, narrowly | local, read-only toward the project, stdlib only, no network, off switch, tested (ADR 0013, 0015, 0016, 0017) |
+| MCP servers, network access, `SessionStart` hook | banned without a new ADR | keep the attack surface small (ADR 0017) |
 
 ## Open Questions
 

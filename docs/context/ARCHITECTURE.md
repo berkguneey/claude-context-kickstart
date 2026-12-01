@@ -94,7 +94,7 @@ flowchart LR
 | 0003 | Import only short docs from CLAUDE.md | proposed |
 | 0004 | ADRs immutable except the status line | superseded by 0011 |
 | 0005 | Repository named claude-context-kickstart | proposed |
-| 0006 | Skills only in v0.1; no hooks or MCP servers | proposed |
+| 0006 | Skills only in v0.1; no hooks or MCP servers | superseded by 0017 |
 | 0007 | List book-derived rule skills as a pinned, optional plugin | proposed |
 | 0008 | Suggest model step-downs; never set or suggest a larger model | proposed |
 | 0009 | Activate from ordinary prompts, with a gate and a visible tag | proposed |
@@ -105,6 +105,7 @@ flowchart LR
 | 0014 | A free-tier MVP path | proposed |
 | 0015 | Secret guard v2 | proposed |
 | 0016 | Ship read-only analysis scripts | proposed |
+| 0017 | Allow narrow local executables; no MCP servers, no network | proposed |
 
 ## Open Questions
 

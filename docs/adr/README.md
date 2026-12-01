@@ -9,7 +9,7 @@ one. Records marked proposed await maintainer review.
 - [0003](0003-import-only-short-docs-from-claude-md.md): Import only short docs from CLAUDE.md (proposed)
 - [0004](0004-adrs-immutable-except-status-line.md): ADRs immutable except the status line (superseded by 0011)
 - [0005](0005-repository-name-claude-context-kickstart.md): Repository named claude-context-kickstart (proposed)
-- [0006](0006-skills-only-in-v0-1.md): Skills only in v0.1 (proposed)
+- [0006](0006-skills-only-in-v0-1.md): Skills only in v0.1 (superseded by 0017)
 - [0007](0007-list-book-derived-rule-skills-pinned-not-vendored.md): List book-derived rule skills as a pinned, optional plugin (proposed)
 - [0008](0008-suggest-model-step-downs-never-set-a-model.md): Suggest model step-downs; never set or suggest a larger model (proposed)
 - [0009](0009-automatic-activation-with-a-gate-and-a-visible-tag.md): Activate from ordinary prompts, with a gate and a visible tag (proposed)
@@ -20,3 +20,4 @@ one. Records marked proposed await maintainer review.
 - [0014](0014-free-tier-mvp-path.md): A free-tier MVP path (proposed)
 - [0015](0015-secret-guard-v2.md): Secret guard v2 (proposed)
 - [0016](0016-ship-read-only-analysis-scripts.md): Ship read-only analysis scripts (proposed)
+- [0017](0017-executables-narrow-exception-no-mcp.md): Allow narrow local executables; keep MCP servers and network access out (proposed, supersedes 0006)

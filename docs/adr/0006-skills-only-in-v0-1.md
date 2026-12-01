@@ -1,7 +1,8 @@
 ---
-status: proposed
+status: superseded by ADR-0017
 date: 2026-11-30
 deciders: author, pending maintainer review
+superseded-by: ADR-0017
 ---
 
 # 0006. Ship skills only in v0.1: no hooks, no MCP servers

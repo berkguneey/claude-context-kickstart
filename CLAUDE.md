@@ -36,8 +36,9 @@ context docs. Markdown and JSON, plus one Python validation script.
 
 ## Don't
 
-- Don't edit an accepted ADR; add a new one that supersedes it (ADR 0004).
-- Don't add hooks or MCP servers without a new ADR (ADR 0006).
+- Don't edit an accepted ADR; add a new one that supersedes it (ADR 0011).
+- Don't add MCP servers, network access, a `SessionStart` hook or any new hook or
+  script without a new ADR (ADR 0017); the shipped hooks live in `plugins/kickstart/hooks/`.
 - Don't name the plugin with a `claude-` prefix; `claude plugin validate` rejects it.
 - Don't put a `CLAUDE.md` at the plugin root; it is not loaded and the validator warns.
 - Don't state numbers or comparisons in docs without a way to check them.
