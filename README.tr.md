@@ -51,8 +51,10 @@ tablosu ekleyen özelliklerde yanına `docs/specs/NNN-slug.contract.md` (API + v
 modeli kontratı) üretebilir; `implement` ise onaylanan planı dilim dilim, kabul
 kriteri testleriyle ve ADR/mimari sınırlarına uyarak uygular (commit/push yapmaz).
 
-Stack pack'ler mimari arketiplere göre bölünmüş 5 dil/araç-bağımsız paket + paylaşımlı
-ilişkisel DB normalizasyon/şema rehberi (`references/data-modeling.md`) ile gelir:
+Stack pack'ler mimari arketiplere göre bölünmüş 5 dil/araç-bağımsız paket + ihtiyaç
+anında yüklenen 5 paylaşımlı mühendislik rehberi (`data-modeling.md`,
+`concurrency-and-resilience.md`, `performance-basics.md`, `code-and-design.md`,
+`secrets-safety.md` — always-on token maliyeti 0) ile gelir:
 - `backend-rest-sql`: her dilde REST API + ilişkisel SQL (para/yüzde/zaman temsili, concurrency kilidi, idempotency, RFC 9457, append-only migration, gerçek DB testleri)
 - `event-driven`: Kafka, RabbitMQ, SQS, NATS, Pulsar (outbox, idempotent consumer, şema evrimi, AsyncAPI, saga)
 - `frontend-web`: React, Next.js, Vue, Angular, SvelteKit (rendering, tip güvenli API kontratı, auth/CSP, WCAG, CWV, E2E)

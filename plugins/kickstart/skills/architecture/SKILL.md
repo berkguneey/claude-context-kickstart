@@ -62,8 +62,12 @@ Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
    either is missing, say so and ask whether to run that phase first.
 2. Load the stack pack `${CLAUDE_PLUGIN_ROOT}/stacks/<stack>.md` (fallback
    `base`): its `Questions`, `ADR seeds` and `Architecture sections` drive the
-   later steps. When the project uses a relational SQL database, also read
-   `${CLAUDE_PLUGIN_ROOT}/references/data-modeling.md`.
+   later steps. Also consult the applicable engineering references:
+   `${CLAUDE_PLUGIN_ROOT}/references/data-modeling.md` (relational SQL stores),
+   `${CLAUDE_PLUGIN_ROOT}/references/concurrency-and-resilience.md` (shared
+   state, locks, pools, outbound I/O), and
+   `${CLAUDE_PLUGIN_ROOT}/references/performance-basics.md` (latency, caching,
+   query bounds).
 3. If `docs/context/ARCHITECTURE.md` exists, read it and offer patch mode.
 4. Brownfield: run the reverse-engineering pass in
    [references/reverse-engineering.md](references/reverse-engineering.md)
@@ -139,4 +143,5 @@ After the "write" reply, without asking again:
 - C4-lite conventions: [references/c4-lite.md](references/c4-lite.md)
 - Reverse-engineering pass: [references/reverse-engineering.md](references/reverse-engineering.md)
 - Stack packs: `${CLAUDE_PLUGIN_ROOT}/stacks/`
+- Engineering references: `${CLAUDE_PLUGIN_ROOT}/references/data-modeling.md`, `${CLAUDE_PLUGIN_ROOT}/references/concurrency-and-resilience.md`, `${CLAUDE_PLUGIN_ROOT}/references/performance-basics.md`
 - Document conventions: `${CLAUDE_PLUGIN_ROOT}/references/doc-conventions.md`

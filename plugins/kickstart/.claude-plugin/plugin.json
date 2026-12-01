@@ -1,7 +1,7 @@
 {
   "name": "kickstart",
   "displayName": "Kickstart",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Elicitation-first project kickoff: Claude interviews you, you decide, and it writes product brief, constraints, architecture, ADRs, specs, plans and a lean CLAUDE.md.",
   "author": {
     "name": "claude-context-kickstart contributors",

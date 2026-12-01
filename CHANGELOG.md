@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-02
+
+### Added
+
+- Three compact, on-demand shared engineering references (zero always-on token cost) wired into `architecture` and `implement`:
+  - `references/concurrency-and-resilience.md` (thread safety, no shared mutable state, lock ordering, bounded pools/queues, explicit timeouts, jittered retries, circuit breakers, no network calls inside DB transactions, parallel-request tests)
+  - `references/performance-basics.md` (measure before optimising, N+1 prevention, pagination/bounds, streaming/batching, cache stampede and invalidation rules, stream/resource cleanup)
+  - `references/code-and-design.md` (framework-free domain boundaries, pragmatic design patterns without speculative abstractions, fail-loudly errors, structured logging)
+
 ## [0.2.0] - 2026-12-02
 
 ### Changed

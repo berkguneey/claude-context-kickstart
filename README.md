@@ -309,10 +309,17 @@ providers' current free-plan terms, and turned "do paying customers use it from 
 question; the one-line announcement of the routing did not appear in that run.
 
 Stack packs live in [plugins/kickstart/stacks](plugins/kickstart/stacks), organised by
-architectural archetype (technology-agnostic) plus a shared relational SQL reference
-([references/data-modeling.md](plugins/kickstart/references/data-modeling.md): 1NF–3NF
-normalization vs intentional denormalization, polymorphic tables, DB constraints, temporal
-versions, partial unique indexes, composite indexes and lock-safe migrations):
+architectural archetype (technology-agnostic), paired with on-demand shared engineering
+references (zero always-on token cost):
+[data-modeling.md](plugins/kickstart/references/data-modeling.md) (1NF–3NF normalization,
+polymorphic tables, DB constraints, indexes, lock-safe migrations),
+[concurrency-and-resilience.md](plugins/kickstart/references/concurrency-and-resilience.md)
+(thread safety, lock ordering, bounded pools, timeouts, jittered retries, circuit breakers),
+[performance-basics.md](plugins/kickstart/references/performance-basics.md) (N+1 prevention,
+pagination, streaming/batching, cache stampede rules),
+[code-and-design.md](plugins/kickstart/references/code-and-design.md) (domain boundaries,
+pragmatic design patterns, structured errors/logs), and
+[secrets-safety.md](plugins/kickstart/references/secrets-safety.md):
 
 - `backend-rest-sql`: HTTP/REST services backed by a relational SQL database
   (PostgreSQL, MySQL, SQL Server, Oracle, SQLite) in any language: exact money
@@ -527,7 +534,9 @@ It has not been benchmarked against any of the above.
 plugins/kickstart/
   .claude-plugin/plugin.json
   skills/<name>/SKILL.md + references/
-  references/                        interview rules, state file, doc conventions, data-modeling
+  references/                        process rules + engineering guides (data-modeling,
+                                     concurrency-and-resilience, performance-basics,
+                                     code-and-design, secrets-safety)
   templates/                         document skeletons the skills fill in
   stacks/                            backend-rest-sql, event-driven, frontend-web,
                                      mobile-app, fullstack-mvp (+ internal base fallback)

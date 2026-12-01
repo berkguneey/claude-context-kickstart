@@ -68,8 +68,13 @@ Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
    (`docs/specs/NNN-slug.contract.md`) when present, `CLAUDE.md`,
    `docs/context/ARCHITECTURE.md`, `docs/context/CONSTRAINTS.md`, the stack
    pack's `Verify` and `CLAUDE.md conventions` sections
-   (`${CLAUDE_PLUGIN_ROOT}/stacks/<stack>.md`), and every ADR referenced by the
-   spec or plan.
+   (`${CLAUDE_PLUGIN_ROOT}/stacks/<stack>.md`), every ADR referenced by the
+   spec or plan, and the applicable engineering references:
+   `${CLAUDE_PLUGIN_ROOT}/references/code-and-design.md`,
+   `${CLAUDE_PLUGIN_ROOT}/references/performance-basics.md`,
+   `${CLAUDE_PLUGIN_ROOT}/references/concurrency-and-resilience.md` (when
+   concurrency, shared state or outbound I/O apply), and
+   `${CLAUDE_PLUGIN_ROOT}/references/data-modeling.md` (when touching SQL).
 3. Check for `blocking` Open Questions in the spec or contract. If any block
    the target slice, list them and ask: resolve first (hand back to
    `kickstart:spec`), implement only unblocked slices, or stop. Recommend
@@ -187,5 +192,9 @@ Report concisely:
 ## Additional resources
 
 - Secrets safety: `${CLAUDE_PLUGIN_ROOT}/references/secrets-safety.md`
+- Code and design hygiene: `${CLAUDE_PLUGIN_ROOT}/references/code-and-design.md`
+- Concurrency and resilience: `${CLAUDE_PLUGIN_ROOT}/references/concurrency-and-resilience.md`
+- Performance basics: `${CLAUDE_PLUGIN_ROOT}/references/performance-basics.md`
+- Relational data modeling: `${CLAUDE_PLUGIN_ROOT}/references/data-modeling.md`
 - Document conventions: `${CLAUDE_PLUGIN_ROOT}/references/doc-conventions.md`
 - Stack packs: `${CLAUDE_PLUGIN_ROOT}/stacks/`
