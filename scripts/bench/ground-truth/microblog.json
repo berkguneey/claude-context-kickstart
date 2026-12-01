@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "repo": "microblog",
+  "notes": [
+    "Written by hand from the sources at the pinned commit.",
+    "Flask routes without a methods list are GET. Blueprint url_prefix values (/auth, /api) are applied.",
+    "Not scored: the Redis-backed task queue (RQ) and the SMTP mail server, configured through environment variables."
+  ],
+  "modules": [
+    {
+      "path": ".",
+      "build": "pip",
+      "deployable": true
+    }
+  ],
+  "endpoints": [
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/index"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/index"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/explore"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/user/{username}"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/user/{username}/popup"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/edit_profile"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/edit_profile"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/follow/{username}"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/unfollow/{username}"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/translate"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/search"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/send_message/{recipient}"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/send_message/{recipient}"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/messages"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/export_posts"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/notifications"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/auth/login"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/auth/login"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/auth/logout"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/auth/register"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/auth/register"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/auth/reset_password_request"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/auth/reset_password_request"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/auth/reset_password/{token}"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/auth/reset_password/{token}"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/api/users/{id}"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/api/users"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/api/users/{id}/followers"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/api/users/{id}/following"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/api/users"
+    },
+    {
+      "module": ".",
+      "method": "PUT",
+      "path": "/api/users/{id}"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/api/tokens"
+    },
+    {
+      "module": ".",
+      "method": "DELETE",
+      "path": "/api/tokens"
+    }
+  ],
+  "messaging": [],
+  "stores": [
+    {
+      "module": ".",
+      "type": "sqlite"
+    },
+    {
+      "module": ".",
+      "type": "redis"
+    },
+    {
+      "module": ".",
+      "type": "elasticsearch"
+    }
+  ],
+  "http_clients": [
+    {
+      "module": ".",
+      "target": "api.cognitive.microsofttranslator.com"
+    }
+  ],
+  "tests": [
+    {
+      "module": ".",
+      "framework": "unittest"
+    }
+  ],
+  "commands": {
+    "build": [],
+    "test": [
+      "python tests.py"
+    ],
+    "run": [
+      "gunicorn microblog:app"
+    ]
+  }
+}

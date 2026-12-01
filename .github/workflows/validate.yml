@@ -19,10 +19,8 @@ jobs:
       - run: pip install pyyaml==6.0.2
       - name: Validate repository
         run: python3 scripts/validate
-      - name: Test the hooks
-        run: |
-          python3 scripts/test_secret_guard.py
-          python3 scripts/test_receipt.py
+      - name: Run the tests
+        run: python3 -m unittest discover -s scripts -p "test_*.py"
 
   claude-plugin-validate:
     # Authoritative manifest check from Claude Code itself. Separate job so a

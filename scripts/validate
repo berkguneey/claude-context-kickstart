@@ -121,7 +121,7 @@ def all_files() -> list[Path]:
     script read files outside the checkout."""
     out = []
     for base, dirs, files in os.walk(ROOT, followlinks=False):
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not (d == "results" and Path(base).name == "evals")]
         for name in dirs + files:
             full = Path(base) / name
             if full.is_symlink():
@@ -500,6 +500,13 @@ def check_adrs(root: Path) -> None:
                     err(successor, f"must declare supersedes: ADR-{f.name[:4]}")
         if len(read(f).rstrip("\n").split("\n")) > 60:
             err(f, "ADR exceeds the 60-line budget")
+    # The index is how readers find a decision; a record that is not listed is invisible.
+    index = adr_dir / "README.md"
+    if index.is_file():
+        listed = set(re.findall(r"\]\((\d{4}-[^)\s]+\.md)\)", read(index)))
+        for f in files:
+            if f.name not in listed:
+                err(index, f"{f.name} is not listed in the ADR index")
 
 
 def check_specs(root: Path) -> None:
@@ -571,7 +578,8 @@ def check_evals(plugin_dirs: list[Path]) -> None:
         if not edir.is_dir():
             warn(pdir, "no evals/ directory; trigger behaviour is unmeasured")
             continue
-        cases = sorted(d for d in edir.iterdir() if d.is_dir())
+        # `results/` is what `claude plugin eval` writes (git-ignored, machine-specific), not a case.
+        cases = sorted(d for d in edir.iterdir() if d.is_dir() and d.name != "results")
         if not cases:
             err(edir, "evals/ has no case directories")
         for case in cases:

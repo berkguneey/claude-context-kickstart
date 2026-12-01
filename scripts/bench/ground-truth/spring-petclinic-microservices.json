@@ -1,0 +1,223 @@
+{
+  "version": 1,
+  "repo": "spring-petclinic-microservices",
+  "notes": [
+    "Written by hand from the sources at the pinned commit.",
+    "Module paths are folder names. The root pom is an aggregator (not deployable).",
+    "Not scored: Spring Cloud Gateway routes in api-gateway application.yml (lb:// URIs), Spring AI calls to OpenAI, and the datasource URLs, which live in an external configuration repository read by config-server.",
+    "Store types come from declared JDBC driver dependencies (hsqldb, mysql-connector-j)."
+  ],
+  "modules": [
+    {
+      "path": ".",
+      "build": "maven",
+      "deployable": false
+    },
+    {
+      "path": "spring-petclinic-admin-server",
+      "build": "maven",
+      "deployable": true
+    },
+    {
+      "path": "spring-petclinic-api-gateway",
+      "build": "maven",
+      "deployable": true
+    },
+    {
+      "path": "spring-petclinic-config-server",
+      "build": "maven",
+      "deployable": true
+    },
+    {
+      "path": "spring-petclinic-customers-service",
+      "build": "maven",
+      "deployable": true
+    },
+    {
+      "path": "spring-petclinic-discovery-server",
+      "build": "maven",
+      "deployable": true
+    },
+    {
+      "path": "spring-petclinic-genai-service",
+      "build": "maven",
+      "deployable": true
+    },
+    {
+      "path": "spring-petclinic-vets-service",
+      "build": "maven",
+      "deployable": true
+    },
+    {
+      "path": "spring-petclinic-visits-service",
+      "build": "maven",
+      "deployable": true
+    }
+  ],
+  "endpoints": [
+    {
+      "module": "spring-petclinic-genai-service",
+      "method": "POST",
+      "path": "/chatclient"
+    },
+    {
+      "module": "spring-petclinic-vets-service",
+      "method": "GET",
+      "path": "/vets"
+    },
+    {
+      "module": "spring-petclinic-api-gateway",
+      "method": "GET",
+      "path": "/api/gateway/owners/{ownerId}"
+    },
+    {
+      "module": "spring-petclinic-api-gateway",
+      "method": "GET",
+      "path": "/fallback"
+    },
+    {
+      "module": "spring-petclinic-api-gateway",
+      "method": "POST",
+      "path": "/fallback"
+    },
+    {
+      "module": "spring-petclinic-customers-service",
+      "method": "POST",
+      "path": "/owners"
+    },
+    {
+      "module": "spring-petclinic-customers-service",
+      "method": "GET",
+      "path": "/owners"
+    },
+    {
+      "module": "spring-petclinic-customers-service",
+      "method": "GET",
+      "path": "/owners/{ownerId}"
+    },
+    {
+      "module": "spring-petclinic-customers-service",
+      "method": "PUT",
+      "path": "/owners/{ownerId}"
+    },
+    {
+      "module": "spring-petclinic-customers-service",
+      "method": "GET",
+      "path": "/petTypes"
+    },
+    {
+      "module": "spring-petclinic-customers-service",
+      "method": "POST",
+      "path": "/owners/{ownerId}/pets"
+    },
+    {
+      "module": "spring-petclinic-customers-service",
+      "method": "PUT",
+      "path": "/owners/{}/pets/{petId}"
+    },
+    {
+      "module": "spring-petclinic-customers-service",
+      "method": "GET",
+      "path": "/owners/{}/pets/{petId}"
+    },
+    {
+      "module": "spring-petclinic-visits-service",
+      "method": "POST",
+      "path": "/owners/{}/pets/{petId}/visits"
+    },
+    {
+      "module": "spring-petclinic-visits-service",
+      "method": "GET",
+      "path": "/owners/{}/pets/{petId}/visits"
+    },
+    {
+      "module": "spring-petclinic-visits-service",
+      "method": "GET",
+      "path": "/pets/visits"
+    }
+  ],
+  "messaging": [],
+  "stores": [
+    {
+      "module": "spring-petclinic-customers-service",
+      "type": "hsqldb"
+    },
+    {
+      "module": "spring-petclinic-customers-service",
+      "type": "mysql"
+    },
+    {
+      "module": "spring-petclinic-vets-service",
+      "type": "hsqldb"
+    },
+    {
+      "module": "spring-petclinic-vets-service",
+      "type": "mysql"
+    },
+    {
+      "module": "spring-petclinic-visits-service",
+      "type": "hsqldb"
+    },
+    {
+      "module": "spring-petclinic-visits-service",
+      "type": "mysql"
+    },
+    {
+      "module": "spring-petclinic-genai-service",
+      "type": "hsqldb"
+    },
+    {
+      "module": "spring-petclinic-genai-service",
+      "type": "mysql"
+    }
+  ],
+  "http_clients": [
+    {
+      "module": "spring-petclinic-api-gateway",
+      "target": "customers-service"
+    },
+    {
+      "module": "spring-petclinic-api-gateway",
+      "target": "visits-service"
+    },
+    {
+      "module": "spring-petclinic-genai-service",
+      "target": "vets-service"
+    }
+  ],
+  "tests": [
+    {
+      "module": "spring-petclinic-api-gateway",
+      "framework": "junit5"
+    },
+    {
+      "module": "spring-petclinic-config-server",
+      "framework": "junit5"
+    },
+    {
+      "module": "spring-petclinic-customers-service",
+      "framework": "junit5"
+    },
+    {
+      "module": "spring-petclinic-discovery-server",
+      "framework": "junit5"
+    },
+    {
+      "module": "spring-petclinic-vets-service",
+      "framework": "junit5"
+    },
+    {
+      "module": "spring-petclinic-visits-service",
+      "framework": "junit5"
+    }
+  ],
+  "commands": {
+    "build": [
+      "./mvnw clean install -P buildDocker"
+    ],
+    "test": [],
+    "run": [
+      "./mvnw spring-boot:run"
+    ]
+  }
+}

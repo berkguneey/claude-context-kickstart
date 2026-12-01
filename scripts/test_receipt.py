@@ -5,10 +5,12 @@ import os
 import subprocess
 import sys
 import tempfile
+import unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parent.parent / "plugins" / "kickstart" / "hooks" / "receipt.py"
 failures = 0
+failed = []
 
 
 def run(tool, rel, cwd, env=None, raw=None):
@@ -20,31 +22,45 @@ def run(tool, rel, cwd, env=None, raw=None):
 def expect(name, ok):
     global failures
     failures += 0 if ok else 1
+    if not ok:
+        failed.append(name)
     print(f"{'ok  ' if ok else 'FAIL'}  {name}")
 
 
-d = tempfile.mkdtemp(prefix="receipt-")
-for sub in ("docs/context", "docs/adr", "src"):
-    Path(d, sub).mkdir(parents=True)
-Path(d, "docs/context/PRODUCT.md").write_text("---\na: b\n---\n- [ ] one\n- [ ] two\n- [x] done\n")
-Path(d, "docs/adr/0001-x.md").write_text("# x\n")
-Path(d, "README.md").write_text("hi\n")
-Path(d, "CLAUDE.md").write_text("# c\n")
+def run_all() -> None:
+    d = tempfile.mkdtemp(prefix="receipt-")
+    for sub in ("docs/context", "docs/adr", "src"):
+        Path(d, sub).mkdir(parents=True)
+    Path(d, "docs/context/PRODUCT.md").write_text("---\na: b\n---\n- [ ] one\n- [ ] two\n- [x] done\n")
+    Path(d, "docs/adr/0001-x.md").write_text("# x\n")
+    Path(d, "README.md").write_text("hi\n")
+    Path(d, "CLAUDE.md").write_text("# c\n")
 
-code, out = run("Write", "docs/context/PRODUCT.md", d)
-msg = json.loads(out)["systemMessage"] if out else ""
-expect("context doc gets a receipt with counts", code == 0 and "wrote docs/context/PRODUCT.md" in msg and "6 lines" in msg and "2 open questions" in msg)
-code, out = run("Edit", "docs/adr/0001-x.md", d)
-expect("ADR gets a receipt without a question count", code == 0 and "wrote docs/adr/0001-x.md" in out and "open question" not in out)
-expect("README.md gets nothing", run("Write", "README.md", d) == (0, ""))
-expect("source file gets nothing", run("Write", "src/a.py", d) == (0, ""))
-expect("CLAUDE.md without state file gets nothing", run("Write", "CLAUDE.md", d) == (0, ""))
-Path(d, "docs/context/.kickstart.json").write_text("{}")
-expect("CLAUDE.md with state file gets a receipt", "wrote CLAUDE.md" in run("Write", "CLAUDE.md", d)[1])
-expect("non-write tool gets nothing", run("Read", "docs/context/PRODUCT.md", d) == (0, ""))
-expect("path outside the project gets nothing", run("Write", "../x/docs/context/a.md", d) == (0, ""))
-expect("missing file never fails", run("Write", "docs/context/none.md", d)[0] == 0)
-expect("malformed input never fails", run("", "", d, raw="not json")[0] == 0)
-expect("KICKSTART_RECEIPTS=off silences it", run("Write", "docs/context/PRODUCT.md", d, env={"KICKSTART_RECEIPTS": "off"}) == (0, ""))
-print(f"\n{failures} failure(s)")
-sys.exit(1 if failures else 0)
+    code, out = run("Write", "docs/context/PRODUCT.md", d)
+    msg = json.loads(out)["systemMessage"] if out else ""
+    expect("context doc gets a receipt with counts", code == 0 and "wrote docs/context/PRODUCT.md" in msg and "6 lines" in msg and "2 open questions" in msg)
+    code, out = run("Edit", "docs/adr/0001-x.md", d)
+    expect("ADR gets a receipt without a question count", code == 0 and "wrote docs/adr/0001-x.md" in out and "open question" not in out)
+    expect("README.md gets nothing", run("Write", "README.md", d) == (0, ""))
+    expect("source file gets nothing", run("Write", "src/a.py", d) == (0, ""))
+    expect("CLAUDE.md without state file gets nothing", run("Write", "CLAUDE.md", d) == (0, ""))
+    Path(d, "docs/context/.kickstart.json").write_text("{}")
+    expect("CLAUDE.md with state file gets a receipt", "wrote CLAUDE.md" in run("Write", "CLAUDE.md", d)[1])
+    expect("non-write tool gets nothing", run("Read", "docs/context/PRODUCT.md", d) == (0, ""))
+    expect("path outside the project gets nothing", run("Write", "../x/docs/context/a.md", d) == (0, ""))
+    expect("missing file never fails", run("Write", "docs/context/none.md", d)[0] == 0)
+    expect("malformed input never fails", run("", "", d, raw="not json")[0] == 0)
+    expect("KICKSTART_RECEIPTS=off silences it", run("Write", "docs/context/PRODUCT.md", d, env={"KICKSTART_RECEIPTS": "off"}) == (0, ""))
+
+
+class Receipt(unittest.TestCase):
+    def test_all_cases(self):
+        failed.clear()
+        run_all()
+        self.assertEqual(failed, [], f"{len(failed)} case(s) failed: {failed}")
+
+
+if __name__ == "__main__":
+    run_all()
+    print(f"\n{failures} failure(s)")
+    sys.exit(1 if failures else 0)

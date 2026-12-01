@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "repo": "spring-petclinic",
+  "notes": [
+    "Written by hand from the sources at the pinned commit.",
+    "Both a Maven and a Gradle build exist; Maven is listed as the build, Gradle is noted.",
+    "The default database is H2; MySQL and PostgreSQL are selected by Spring profiles."
+  ],
+  "modules": [
+    {
+      "path": ".",
+      "build": "maven",
+      "deployable": true
+    }
+  ],
+  "endpoints": [
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/vets.html"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/vets"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/oups"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/owners/new"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/owners/new"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/owners/find"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/owners"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/owners/{ownerId}"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/owners/{ownerId}/edit"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/owners/{ownerId}/edit"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/owners/{ownerId}/pets/new"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/owners/{ownerId}/pets/new"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/owners/{ownerId}/pets/{petId}/edit"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/owners/{ownerId}/pets/{petId}/edit"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/owners/{ownerId}/pets/{petId}/visits/new"
+    },
+    {
+      "module": ".",
+      "method": "POST",
+      "path": "/owners/{ownerId}/pets/{petId}/visits/new"
+    }
+  ],
+  "messaging": [],
+  "stores": [
+    {
+      "module": ".",
+      "type": "h2"
+    },
+    {
+      "module": ".",
+      "type": "mysql"
+    },
+    {
+      "module": ".",
+      "type": "postgresql"
+    }
+  ],
+  "http_clients": [],
+  "tests": [
+    {
+      "module": ".",
+      "framework": "junit5"
+    }
+  ],
+  "commands": {
+    "build": [],
+    "test": [],
+    "run": [
+      "./mvnw spring-boot:run",
+      "./gradlew bootRun"
+    ]
+  }
+}

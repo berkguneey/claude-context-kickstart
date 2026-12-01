@@ -4,3 +4,6 @@
 CLAUDE.local.md
 node_modules/
 __pycache__/
+
+# Local eval output (not part of the plugin)
+plugins/kickstart/evals/results/

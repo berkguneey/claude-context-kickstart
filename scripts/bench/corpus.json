@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "note": "Public repositories pinned by full commit SHA. Clone each into a temporary folder outside this repository; never commit a clone.",
+  "repos": [
+    {
+      "name": "spring-petclinic",
+      "shape": "single-module Spring Boot",
+      "url": "https://github.com/spring-projects/spring-petclinic.git",
+      "commit": "6b2ad3e46f086bcafdb102314a605e837f582e1e",
+      "commit_date": "2026-11-28",
+      "license": "Apache-2.0",
+      "ground_truth": "ground-truth/spring-petclinic.json"
+    },
+    {
+      "name": "spring-petclinic-microservices",
+      "shape": "multi-service Spring (eight deployables)",
+      "url": "https://github.com/spring-petclinic/spring-petclinic-microservices.git",
+      "commit": "75ee5cf6f4c3d7bea86926f7b726eb12ba1e2a86",
+      "commit_date": "2026-12-01",
+      "license": "Apache-2.0",
+      "ground_truth": "ground-truth/spring-petclinic-microservices.json"
+    },
+    {
+      "name": "microblog",
+      "shape": "non-Java (Python, Flask)",
+      "url": "https://github.com/miguelgrinberg/microblog.git",
+      "commit": "a975ef64864354867c88e0ed3a17ba7d17dca752",
+      "commit_date": "2025-04-06",
+      "license": "MIT",
+      "ground_truth": "ground-truth/microblog.json"
+    }
+  ]
+}

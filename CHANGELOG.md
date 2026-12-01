@@ -49,6 +49,10 @@ First version. I am still testing it locally, so nothing here is called stable.
 - `scripts/e2e/`: run a headless kickoff against an empty folder and score it
   (`scorecard.py`: English, budgets, statuses, derived count, dossiers, receipts, tag, searches,
   pages read, number of replies).
+- `scripts/bench/`: a pinned three-repository corpus (single-module Spring Boot, eight-service
+  Spring, Flask), hand-written ground truth and `score_inventory.py` for precision and recall
+  per category. The tests run with `python3 -m unittest discover -s scripts -p "test_*.py"`.
+- `docs/plans/baseline-0.1.0.md`: what passed and failed before the improvement plan started.
 - This repository's own context documents under `docs/`, drafted from the skills' own steps.
 
 ### Known limitations
