@@ -19,3 +19,4 @@ one. Records marked proposed await maintainer review.
 - [0013](0013-ship-a-secret-guard-hook.md): Ship a secret-guard hook (proposed)
 - [0014](0014-free-tier-mvp-path.md): A free-tier MVP path (proposed)
 - [0015](0015-secret-guard-v2.md): Secret guard v2 (proposed)
+- [0016](0016-ship-read-only-analysis-scripts.md): Ship read-only analysis scripts (proposed)

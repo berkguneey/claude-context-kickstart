@@ -8,8 +8,8 @@ is plain JSON, written only after the user confirmed the related document.
 
 ```json
 {
-  "version": 1,
-  "mode": "greenfield",
+  "version": 2,
+  "mode": "brownfield",
   "stack": "generic",
   "phases": {
     "discover":     { "status": "done",        "file": "docs/context/PRODUCT.md",      "confirmed": "2026-01-15" },
@@ -18,13 +18,14 @@ is plain JSON, written only after the user confirmed the related document.
     "claude-md":    { "status": "pending",     "file": "CLAUDE.md" }
   },
   "sync": { "commit": "3f2a9c1", "date": "2026-01-15" },
+  "survey": { "file": "docs/context/.survey.json", "date": "2026-01-15", "commit": "3f2a9c1" },
   "open_questions": 4
 }
 ```
 
 | Field | Meaning |
 | :- | :- |
-| `version` | Schema version. Currently `1`. |
+| `version` | Schema version. Currently `2`; `1` is still read. |
 | `mode` | `greenfield` or `brownfield`, as confirmed by the user. |
 | `stack` | Stack pack name from `stacks/` (`generic`, `java-spring-kafka`, `expo-supabase`). |
 | `stack_notes` | Optional. The user's own description of the stack when no pack fits and `generic` is used. |
@@ -33,6 +34,7 @@ is plain JSON, written only after the user confirmed the related document.
 | `phases.<name>.confirmed` | ISO date the user approved the write (their "write" reply). It says nothing about the document's own `status`, which stays `draft` while Open Questions remain. Absent until then. |
 | `sync.commit` | Short commit hash that `context-sync` last reconciled against. Absent in a repo without commits. |
 | `sync.date` | ISO date of that reconciliation. |
+| `survey` | Optional, brownfield only. Where the saved survey lives and when it was taken (see below). |
 | `open_questions` | Count of unticked `## Open Questions` items across context docs. |
 
 ## Rules
@@ -49,3 +51,46 @@ is plain JSON, written only after the user confirmed the related document.
 - `open_questions` is derived, never counted by hand: run
   `grep -h '^- \[ \]' docs/context/*.md | wc -l` and write that number.
   `context-sync` recomputes it every run and reports a changed count.
+
+## Version 2 and migration
+
+Version 2 adds `survey` (brownfield). Nothing else changed, and the fields that later work would
+need (document language, research policy) are added when something reads them, not before. A version 1
+file is read as it is. Show the user that it is version 1 and upgrade it only after they confirm, in the
+same step as the next write; never rewrite it silently. Before and after, for a brownfield project:
+
+```text
+{ "version": 1, "mode": "brownfield", ... }
+{ "version": 2, "mode": "brownfield", ..., "survey": { "file": "docs/context/.survey.json", "date": "2026-01-15" } }
+```
+
+## The survey cache (`docs/context/.survey.json`)
+
+Written by `kickoff` in brownfield mode, with the first document write, after the user confirmed the
+survey. It lets a later run skip modules that have not changed. Commit it by default: it enables
+drift checks in CI without a rescan and its diffs are small. Add it to `.gitignore` instead if you
+prefer clean diffs; the cost is a fresh read of every module on the next run. It never holds a
+configuration value, a secret, or an author name.
+
+```json
+{
+  "version": 1,
+  "date": "2026-01-15",
+  "commit": "3f2a9c1",
+  "modules": {
+    "order-service": {
+      "fingerprint": "<sha1 from inventory.py --fingerprints>",
+      "scanned": "2026-01-15",
+      "notes": ["Publishes order events to Kafka (inferred: order-service/src/main/java/.../OrderPublisher.java)"]
+    }
+  },
+  "inventory": { "version": 1, "modules": [], "endpoints": [] }
+}
+```
+
+| Field | Meaning |
+| :- | :- |
+| `commit` | Short commit hash of the survey, or absent without git. |
+| `modules.<path>.fingerprint` | Hash from `inventory.py --fingerprints`. Same value on the next run means unchanged. |
+| `modules.<path>.notes` | At most 5 survey bullets for that module, each ending `(inferred: <path>)`. |
+| `inventory` | The inventory output without `fingerprints` and `skipped`, so a later run can show what changed. |

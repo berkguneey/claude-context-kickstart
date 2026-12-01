@@ -93,7 +93,7 @@ class Cli(unittest.TestCase):
 class CorpusFiles(unittest.TestCase):
     def test_corpus_is_pinned_and_licensed(self):
         corpus = json.loads((BENCH / "corpus.json").read_text())
-        self.assertEqual(len(corpus["repos"]), 3)
+        self.assertEqual(len(corpus["repos"]), 4)
         for repo in corpus["repos"]:
             self.assertRegex(repo["commit"], r"^[0-9a-f]{40}$", repo["name"])
             self.assertTrue(repo["license"], repo["name"])

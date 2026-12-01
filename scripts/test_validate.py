@@ -2,6 +2,7 @@
 """Tests for checks in scripts/validate. Standard library only (unittest)."""
 import importlib.machinery
 import importlib.util
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -57,6 +58,63 @@ class AdrIndex(unittest.TestCase):
         mod.errors.clear()
         mod.check_adrs(root)
         self.assertEqual([e for e in mod.errors if "ADR index" in e], [])
+
+
+def survey_root(survey: dict | None, state: dict | None = None) -> Path:
+    root = Path(tempfile.mkdtemp(prefix="validate-survey-")).resolve()
+    ctx = root / "docs" / "context"
+    ctx.mkdir(parents=True)
+    if survey is not None:
+        (ctx / ".survey.json").write_text(json.dumps(survey))
+    if state is not None:
+        (ctx / ".kickstart.json").write_text(json.dumps(state))
+    return root
+
+
+GOOD = {"version": 1, "date": "2026-12-01", "commit": "abc1234",
+        "modules": {"api": {"fingerprint": "a" * 40, "scanned": "2026-12-01", "notes": ["Serves orders (inferred: api/Main.java)"]}},
+        "inventory": {"version": 1, "modules": []}}
+
+
+class Survey(unittest.TestCase):
+    def errors(self, survey, state=None):
+        mod = load()
+        root = survey_root(survey, state)
+        mod.ROOT = root
+        mod.errors.clear()
+        mod.check_survey(root)
+        mod.check_state(root)
+        return list(mod.errors)
+
+    def test_valid_survey_passes(self):
+        self.assertEqual(self.errors(GOOD), [])
+
+    def test_bad_fingerprint_note_without_evidence_and_too_many_notes_fail(self):
+        bad = json.loads(json.dumps(GOOD))
+        bad["modules"]["api"]["fingerprint"] = "xyz"
+        self.assertEqual(len(self.errors(bad)), 1)
+        bad = json.loads(json.dumps(GOOD))
+        bad["modules"]["api"]["notes"] = ["no evidence here"]
+        self.assertEqual(len(self.errors(bad)), 1)
+        bad["modules"]["api"]["notes"] = ["x (inferred: a)"] * 6
+        self.assertEqual(len(self.errors(bad)), 1)
+
+    def test_inventory_must_not_carry_fingerprints(self):
+        bad = json.loads(json.dumps(GOOD))
+        bad["inventory"]["fingerprints"] = {}
+        self.assertEqual(len(self.errors(bad)), 1)
+
+    def test_state_versions_1_and_2_pass_and_3_fails(self):
+        for version, expected in ((1, 0), (2, 0), (3, 1)):
+            state = {"version": version, "mode": "greenfield", "phases": {}}
+            self.assertEqual(len(self.errors(None, state)), expected, version)
+
+    def test_survey_pointer_needs_version_2_and_an_existing_file(self):
+        state = {"version": 1, "mode": "brownfield", "phases": {}, "survey": {"file": "docs/context/.survey.json"}}
+        self.assertEqual(len(self.errors(GOOD, state)), 1)
+        state["version"] = 2
+        self.assertEqual(self.errors(GOOD, state), [])
+        self.assertEqual(len(self.errors(None, state)), 1)
 
 
 class Hygiene(unittest.TestCase):

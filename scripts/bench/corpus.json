@@ -28,6 +28,15 @@
       "commit_date": "2025-04-06",
       "license": "MIT",
       "ground_truth": "ground-truth/microblog.json"
+    },
+    {
+      "name": "storefront-demo-orders",
+      "shape": "holdout: Spring Boot with Kafka and MongoDB (Gradle)",
+      "url": "https://github.com/garystafford/storefront-demo-orders.git",
+      "commit": "c3a63fd8637065820544a67e60a0b3202236775e",
+      "commit_date": "2021-05-19",
+      "license": "Apache-2.0",
+      "ground_truth": "ground-truth/storefront-demo-orders.json"
     }
   ]
 }

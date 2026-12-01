@@ -56,8 +56,24 @@ First version. I am still testing it locally, so nothing here is called stable.
   GitLab, npm, Atlassian, Azure), an allowlist model for commands that name a secret file, wrappers
   (`sudo`, `env`, `xargs`) and `git show/diff/log` covered, `git -C` honoured for `commit`, a write
   into a missing directory checked against its parent, one visible notice per session when the guard
-  fails, and `KICKSTART_GUARD_LOG` for an audit trail. 137 test cases.
+  fails, and `KICKSTART_GUARD_LOG` for an audit trail. A fourth review round tightened it: `docker`,
+  `dotenv` and `direnv` no longer count as non-reading (they can pass a file to a program), unknown
+  `git add` options fail closed, brace and bracket globs are expanded, the allow-list resolves against
+  the project root only and cannot be edited by Claude, and an all-caps literal is no longer taken for
+  a variable name. 147 test cases.
 - `scripts/validate` scans code files for secrets, not only documents.
+- `scripts/inventory.py` (ADR 0016) and `references/inventory-schema.md`: a read-only, repeatable
+  inventory of modules, endpoints, messaging, stores, HTTP clients, tests, migrations, delivery and
+  style, with `--fingerprints` for the survey cache. Standard library only, never prints
+  configuration values, skips secret files and symlinks, size, file and time limits. `kickoff` runs it
+  first in brownfield mode (a skill's `allowed-tools` can pre-approve it with `${CLAUDE_PLUGIN_ROOT}`;
+  verified in a headless run) and sizes the survey per module (20 reads plus 10 per deployable
+  module, at most 100; the caps are judgment, not measured). More than four deployable modules use
+  read-only `Explore` subagents (verified that a plugin skill can dispatch one).
+- Survey cache `docs/context/.survey.json` and state file version 2 (`survey` pointer; version 1 is
+  still read and upgraded only after the user confirms). `scripts/validate` checks both.
+- `scripts/test_inventory.py`: 29 tests, including planted secrets, symlink escape, oversized and
+  binary files, limits, nothing executed or written, and the secret-file rule equal to the guard's.
 - `scripts/bench/`: a pinned three-repository corpus (single-module Spring Boot, eight-service
   Spring, Flask), hand-written ground truth and `score_inventory.py` for precision and recall
   per category. The tests run with `python3 -m unittest discover -s scripts -p "test_*.py"`.

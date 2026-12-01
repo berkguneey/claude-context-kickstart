@@ -561,8 +561,15 @@ def check_state(root: Path) -> None:
     except json.JSONDecodeError as e:
         err(f, f"invalid JSON: {e}")
         return
-    if state.get("version") != 1:
-        err(f, "version must be 1")
+    if state.get("version") not in (1, 2):
+        err(f, "version must be 1 or 2")
+    if "survey" in state:
+        if state.get("version") != 2:
+            err(f, "'survey' needs version 2")
+        survey = state["survey"]
+        sfile = confined(root, str(survey.get("file", ""))) if isinstance(survey, dict) else None
+        if sfile is None or not sfile.exists():
+            err(f, "survey.file does not point at an existing file")
     if state.get("mode") not in ("greenfield", "brownfield"):
         err(f, "mode must be greenfield or brownfield")
     for name, ph in state.get("phases", {}).items():
@@ -574,6 +581,38 @@ def check_state(root: Path) -> None:
             phase_file = confined(root, str(ph.get("file", "")))
             if phase_file is None or not phase_file.exists():
                 err(f, f"phase '{name}' file does not exist: {ph.get('file')}")
+
+
+def check_survey(root: Path) -> None:
+    """The brownfield survey cache: docs/context/.survey.json."""
+    f = root / "docs" / "context" / ".survey.json"
+    if not f.exists():
+        return
+    try:
+        data = json.loads(read(f))
+    except json.JSONDecodeError as e:
+        err(f, f"invalid JSON: {e}")
+        return
+    if data.get("version") != 1:
+        err(f, "version must be 1")
+    modules = data.get("modules")
+    if not isinstance(modules, dict) or not modules:
+        err(f, "modules must be a non-empty object")
+        modules = {}
+    for path, mod in modules.items():
+        if not isinstance(mod, dict) or not re.fullmatch(r"[0-9a-f]{40}", str(mod.get("fingerprint", ""))):
+            err(f, f"module '{path}' needs a 40-character hex fingerprint")
+            continue
+        notes = mod.get("notes", [])
+        if not isinstance(notes, list) or len(notes) > 5:
+            err(f, f"module '{path}' has more than 5 notes")
+        elif any("(inferred:" not in str(n) for n in notes):
+            err(f, f"module '{path}' has a note without its '(inferred: <path>)' evidence")
+    inventory = data.get("inventory")
+    if not isinstance(inventory, dict) or inventory.get("version") != 1:
+        err(f, "inventory must be an inventory.py document with version 1")
+    elif "fingerprints" in inventory or "skipped" in inventory:
+        err(f, "inventory must not carry fingerprints or skipped; they live in 'modules'")
 
 
 def check_evals(plugin_dirs: list[Path]) -> None:
@@ -698,6 +737,7 @@ def main() -> int:
         check_adrs(root)
         check_specs(root)
         check_state(root)
+        check_survey(root)
         check_research(root)
     if "--cli" in sys.argv:
         run_cli()

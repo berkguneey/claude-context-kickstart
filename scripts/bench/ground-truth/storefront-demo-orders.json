@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "repo": "storefront-demo-orders",
+  "notes": [
+    "Written by hand from the sources BEFORE the inventory was run on this repository (a holdout: the extractors were developed while looking at the other three).",
+    "Topic names are the values of spring.kafka.topic.* in application.yml; the code refers to them through ${...} placeholders and passes the produce topic through a variable.",
+    "Not scored: Spring Data REST endpoints exported for the MongoRepository, Swagger UI, the Zipkin sender over Kafka."
+  ],
+  "modules": [
+    {
+      "path": ".",
+      "build": "gradle",
+      "deployable": true
+    }
+  ],
+  "endpoints": [
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/customers/sample/orders"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/customers/summary"
+    },
+    {
+      "module": ".",
+      "method": "GET",
+      "path": "/customers/sample/fulfill"
+    }
+  ],
+  "messaging": [
+    {
+      "kind": "kafka",
+      "direction": "consume",
+      "topic": "accounts.customer.change"
+    },
+    {
+      "kind": "kafka",
+      "direction": "consume",
+      "topic": "fulfillment.order.change"
+    },
+    {
+      "kind": "kafka",
+      "direction": "produce",
+      "topic": "orders.order.fulfill"
+    }
+  ],
+  "stores": [
+    {
+      "module": ".",
+      "type": "mongodb"
+    }
+  ],
+  "http_clients": [],
+  "tests": [],
+  "commands": {
+    "build": [],
+    "test": [],
+    "run": []
+  }
+}

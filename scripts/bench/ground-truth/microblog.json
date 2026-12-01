@@ -4,7 +4,8 @@
   "notes": [
     "Written by hand from the sources at the pinned commit.",
     "Flask routes without a methods list are GET. Blueprint url_prefix values (/auth, /api) are applied.",
-    "Not scored: the Redis-backed task queue (RQ) and the SMTP mail server, configured through environment variables."
+    "Not scored: the Redis-backed task queue (RQ) and the SMTP mail server, configured through environment variables.",
+    "Corrected after the first inventory run: requirements.txt lists psycopg2-binary, so postgresql is a declared store; the first version of this file missed it."
   ],
   "modules": [
     {
@@ -203,6 +204,10 @@
     {
       "module": ".",
       "type": "elasticsearch"
+    },
+    {
+      "module": ".",
+      "type": "postgresql"
     }
   ],
   "http_clients": [

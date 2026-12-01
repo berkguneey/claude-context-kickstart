@@ -104,6 +104,7 @@ flowchart LR
 | 0013 | Ship a secret-guard hook | proposed |
 | 0014 | A free-tier MVP path | proposed |
 | 0015 | Secret guard v2 | proposed |
+| 0016 | Ship read-only analysis scripts | proposed |
 
 ## Open Questions
 

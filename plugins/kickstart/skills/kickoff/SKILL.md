@@ -10,6 +10,7 @@ allowed-tools:
   - "Bash(git ls-files *)"
   - "Bash(git log *)"
   - "Bash(git rev-parse *)"
+  - "Bash(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/inventory.py *)"
   - "Bash(git status *)"
   - "Bash(ls *)"
   - "Bash(date *)"
@@ -153,16 +154,27 @@ at any point; the state file makes that safe.
 
 ## Brownfield mode
 
-Before phase 1, do a bounded read-only survey and present the result as
-hypotheses the user corrects, not as facts:
+Before phase 1, survey the repository read-only and present the result as hypotheses the user
+corrects, not as facts. The checklist and budgets are in
+[references/brownfield-survey.md](references/brownfield-survey.md).
 
-- Entry points, top-level layout (two levels), build and test commands from
-  manifests, CI configuration, infrastructure files, existing ADRs and docs.
-- What the survey cannot know (intent, users, deadlines, why decisions were
-  made) is exactly what the interview asks about. Do not guess it.
-- Pass the survey notes to each phase so it can pre-fill answers as
-  `(inferred: <path>)` and ask the user to confirm or correct them one at a
-  time.
+1. **Run the inventory first**, as one Bash call:
+   `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/inventory.py --fingerprints`. It lists modules, endpoints,
+   messaging, stores, HTTP clients, tests and more with evidence, the same way every run, and never
+   prints configuration values. Schema: `${CLAUDE_PLUGIN_ROOT}/references/inventory-schema.md`. If it
+   fails or the permission is refused, say so in one line and use the manual checklist instead.
+2. **Reuse what is unchanged.** If `docs/context/.survey.json` exists, compare each module's
+   fingerprint with the new one: an unchanged module keeps its saved notes and is not read again;
+   read only changed or new modules.
+3. **Read per module, not per repository**, within the budget in the reference. With more than four
+   deployable modules, dispatch read-only subagents with a bounded brief (see the reference).
+4. **Present** at most 12 top-level bullets and at most 5 per module, each with its evidence and
+   tagged `(inferred: <path>)`. What the survey cannot know (intent, users, deadlines, why decisions
+   were made) is exactly what the interview asks about. Do not guess it.
+5. **Save the survey** with the first document write, in the same step, as
+   `docs/context/.survey.json` (format in `${CLAUDE_PLUGIN_ROOT}/references/state-file.md`), and pass
+   the notes to each phase so it can pre-fill answers as `(inferred: <path>)` and ask the user to
+   confirm or correct them one at a time.
 
 Hard rules in brownfield mode:
 

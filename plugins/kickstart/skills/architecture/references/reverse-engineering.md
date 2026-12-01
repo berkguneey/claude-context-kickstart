@@ -6,6 +6,10 @@ the `kickoff` skill's `references/brownfield-survey.md`.
 
 ## Steps
 
+0. **Start from the inventory** (`kickoff` already ran `scripts/inventory.py`; run it if you were
+   called alone). Its modules, stores, messaging and clients are the starting hypotheses; the steps
+   below confirm and extend them, they do not redo the scan.
+
 1. **Containers**: find deployables. Look for `Dockerfile`, `docker-compose*`,
    Helm charts, k8s manifests, multi-module build files, `main` entry points.
    One entry point is one container candidate.
