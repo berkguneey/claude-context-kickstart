@@ -292,6 +292,29 @@ def run_all() -> None:
     expect("an all-caps literal password is not mistaken for a variable name", w("app.properties", "db.password=ABCD1234\n"), 2)
     expect("an ALL_CAPS variable name is a placeholder", w("app.properties", "db.password=DB_PASSWORD\n"), 0)
 
+    # fifth review round: the allow-list cannot be edited around the Write check
+    al = tempfile.mkdtemp(prefix="guard-al-")
+    Path(al, ".kickstart").mkdir()
+    os.symlink(os.path.join(al, ".kickstart"), os.path.join(al, "link"))
+    wal = lambda pth: run("Edit", {"file_path": pth, "old_string": "a", "new_string": "b"}, al)  # noqa: E731
+    expect("Edit of the allow-list is blocked too", wal(os.path.join(al, ".kickstart", "secret-allow")), 2)
+    expect("a relative path to the allow-list is blocked", wal(".kickstart/secret-allow"), 2)
+    expect("a path with .. segments to the allow-list is blocked", wal(os.path.join(al, "x", "..", ".kickstart", "secret-allow")), 2)
+    expect("a symlinked directory to the allow-list is blocked", wal(os.path.join(al, "link", "secret-allow")), 2)
+    for cmd in ("echo x > .kickstart/secret-allow", "echo x >> .kickstart/secret-allow", "tee .kickstart/secret-allow < in.txt",
+                "cp list .kickstart/secret-allow", "sed -i 's/a/b/' .kickstart/secret-allow", "printf 'a' | dd of=.kickstart/secret-allow"):
+        expect(f"a command that writes the allow-list is blocked: {cmd}", run("Bash", {"command": cmd}, al), 2)
+    expect("reading the allow-list is allowed", run("Bash", {"command": "cat .kickstart/secret-allow"}, al), 0)
+    expect("an unrelated .kickstart file is not the allow-list", wal(os.path.join(al, ".kickstart", "other.json")), 0)
+
+    # glob enumeration fails closed
+    expect("Grep character class enumerates every member", g(pattern="x", glob="*.[kp][ae][ym]"), 2)
+    expect("Grep negated class can match a secret name", g(pattern="x", glob=".en[^x]"), 2)
+    expect("Grep range class can match a secret name", g(pattern="x", glob=".en[a-z]"), 2)
+    expect("Grep glob too complex to enumerate is blocked", g(pattern="x", glob="{a,b,c,d}{a,b,c,d}{a,b,c,d}{a,b,c,d}{a,b,c,d}.py"), 2)
+    expect("Grep nested braces still expand", g(pattern="x", glob="*.{p{e,x}m,py}"), 2)
+    expect("Grep ordinary class over source allowed", g(pattern="x", glob="*.[jt]s"), 0)
+
     # ---- switches and robustness
     expect("KICKSTART_SECRET_GUARD=off disables it", run("Read", {"file_path": os.path.join(repo, ".env")}, repo, env={"KICKSTART_SECRET_GUARD": "off"}), 0)
     expect("malformed input never blocks", run("", {}, repo, raw="not json"), 0)

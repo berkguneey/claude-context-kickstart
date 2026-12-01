@@ -152,6 +152,18 @@ class Messaging(unittest.TestCase):
         self.assertEqual(keys(inv["messaging"], "topic"), [("${spring.kafka.nothing}",)])
         self.assertNotIn(PASSWORD, json.dumps(inv))
 
+    def test_credential_like_keys_are_never_resolved(self):
+        root = make({"src/main/resources/application.yml":
+                     "app:\n  topic-password: " + PASSWORD + "\n  queue:\n    token: " + TOKEN + "\n    name: orders.q\n",
+                     "src/main/java/L.java": '@KafkaListener(topics = "${app.topic-password}") class A {} '
+                                              '@KafkaListener(topics = "${app.queue.token}") class B {} '
+                                              '@KafkaListener(topics = "${app.queue.name}") class C {}'})
+        inv = run(root)
+        text = json.dumps(inv)
+        self.assertNotIn(PASSWORD, text)
+        self.assertNotIn(TOKEN, text)
+        self.assertIn("orders.q", text)
+
     def test_rabbit_jms_stream_bindings(self):
         root = make({
             "src/main/resources/application.yml": "spring:\n  cloud:\n    stream:\n      bindings:\n        out-0:\n          destination: events.out\n",

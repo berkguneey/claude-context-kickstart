@@ -186,24 +186,80 @@ def is_secret_file(path: str) -> bool:
     return bool(SECRET_FILE.search(base)) and not SAFE_ENV.search(base)
 
 
+class TooComplex(Exception):
+    """A glob with more alternatives than the guard will enumerate: treated as naming a secret file."""
+
+
+MAX_VARIANTS = 256
+
+
 def expand_braces(pattern: str, depth: int = 0) -> list[str]:
     m = re.search(r"\{([^{}]*)\}", pattern)
-    if not m or depth > 4:
+    if not m:
         return [pattern]
-    out = []
+    if depth > 6:
+        raise TooComplex
+    out: list[str] = []
     for alt in m.group(1).split(","):
         out += expand_braces(pattern[:m.start()] + alt + pattern[m.end():], depth + 1)
-    return out[:64]
+        if len(out) > MAX_VARIANTS:
+            raise TooComplex
+    return out
+
+
+CLASS_PROBES = "abcdefghijklmnopqrstuvwxyz0123456789._-"
+
+
+def class_members(spec: str) -> list[str]:
+    """Characters a `[...]` class can match. A negated class matches everything else, so it is
+    enumerated against a set of probe characters."""
+    negated = spec.startswith(("^", "!"))
+    body = spec[1:] if negated else spec
+    members: list[str] = []
+    i = 0
+    while i < len(body):
+        if i + 2 < len(body) and body[i + 1] == "-":
+            members += [chr(c) for c in range(ord(body[i]), min(ord(body[i + 2]), ord(body[i]) + 64) + 1)]
+            i += 3
+        else:
+            members.append(body[i])
+            i += 1
+    if negated:
+        return [c for c in CLASS_PROBES if c not in members]
+    return members or [""]
+
+
+def expand_classes(base: str) -> list[str]:
+    variants = [base]
+    while True:
+        nxt: list[str] = []
+        changed = False
+        for v in variants:
+            m = re.search(r"\[([^\]]+)\]", v)
+            if m:
+                changed = True
+                nxt += [v[:m.start()] + c + v[m.end():] for c in class_members(m.group(1))]
+            else:
+                nxt.append(v)
+        variants = nxt
+        if len(variants) > MAX_VARIANTS:
+            raise TooComplex
+        if not changed:
+            return variants
 
 
 def glob_names_secret_file(pattern: str) -> bool:
-    """A glob such as `**/.env*`, `*.pem`, `.en[v]` or `*.{pem,key}` names secret files; `*` or `*.py` do not."""
-    for candidate in expand_braces(pattern.replace("\\", "/")):
-        base = candidate.split("/")[-1]
-        plain = re.sub(r"\[(\^?)([^\]])[^\]]*\]", r"\2", base)  # a character class stands for its first character
-        for variant in (base, plain, plain.replace("*", "").replace("?", "")):
-            if is_secret_file(variant):
-                return True
+    """A glob such as `**/.env*`, `*.pem`, `.en[v]` or `*.{pem,key}` names secret files; `*` or `*.py` do not.
+    A glob too complex to enumerate counts as naming one (fail closed)."""
+    try:
+        for candidate in expand_braces(pattern.replace("\\", "/")):
+            base = candidate.split("/")[-1]
+            for plain in expand_classes(base):
+                for variant in (plain, plain.replace("*", "").replace("?", "")):
+                    if is_secret_file(variant):
+                        return True
+    except TooComplex:
+        return True
     return False
 
 
@@ -313,9 +369,29 @@ def strings_of(value, key: str = "", depth: int = 0) -> list[str]:
     return []
 
 
+def names_allow_list(path: str, cwd: str) -> bool:
+    """True when `path` is, once `..` segments and symlinks are resolved, a .kickstart/secret-allow file."""
+    if not path:
+        return False
+    full = os.path.realpath(path if os.path.isabs(path) else os.path.join(cwd, path))
+    return full.replace("\\", "/").endswith("/.kickstart/secret-allow")
+
+
+ALLOW_LIST_READERS = {"cat", "ls", "head", "tail", "wc", "grep", "stat", "test", "[", "file", "less", "more", "diff", "git"}
+
+
+def check_allow_list_command(command: str, cwd: str) -> None:
+    """The allow-list decides what the guard lets Claude read, so a command that could change it is blocked:
+    any redirect, or any command other than a plain reader, that mentions the file."""
+    if "secret-allow" not in command:
+        return
+    if re.search(r">", command) or any(effective_command(w)[0] not in ALLOW_LIST_READERS for w in split_commands(command) if w):
+        block("allow-list", "the secret allow-list decides what the guard lets Claude read, so you edit it yourself, not Claude.")
+
+
 def check_write(inp: dict, cwd: str) -> None:
     path = inp.get("file_path") or inp.get("notebook_path") or ""
-    if path.replace("\\", "/").endswith(".kickstart/secret-allow"):
+    if names_allow_list(path, cwd):
         block("allow-list", "the secret allow-list decides what the guard lets Claude read, so you edit it yourself, not Claude.", path)
     # Scan every string value (content, new_string, edits[], notebook new_source, ...) so that a
     # change to a tool's input schema cannot silently disable the guard. Paths and the text being
@@ -528,6 +604,7 @@ def check_git(args: list[str], cwd: str) -> None:
 
 def check_bash(inp: dict, cwd: str) -> None:
     command = inp.get("command", "")
+    check_allow_list_command(command, cwd)
     labels = find_secrets(command, command=True)
     if labels:
         block(labels[0], f"the command line contains a secret ({', '.join(labels)}); it would land in the transcript and the shell history.")

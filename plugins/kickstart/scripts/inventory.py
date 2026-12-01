@@ -555,7 +555,10 @@ def stores(scan: Scan, modules: dict[str, dict]) -> list[dict]:
     return out
 
 
-NAME_KEY = re.compile(r"(?i)(?:topic|queue|destination|channel|exchange)")
+# A destination key ends in topic, queue, ... or has one more segment after it (spring.kafka.topic.orders).
+# Keys that look like credentials are never read, whatever else they are called.
+NAME_KEY = re.compile(r"(?i)(?:^|\.)(?:topics?|queues?|destinations?|channels?|exchanges?)(?:\.[\w-]+)?$")
+CREDENTIAL_KEY = re.compile(r"(?i)token|secret|passw|credential|api[_-]?key|private|auth")
 SAFE_NAME = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
 
 
@@ -570,14 +573,14 @@ def topic_values(scan: Scan) -> dict[str, str]:
         if rel.endswith((".yml", ".yaml")):
             for key, number in flatten_yaml(text):
                 m = re.match(r"^\s*[^:]+:\s*(\S.*?)\s*(?:#.*)?$", lines[number - 1])
-                if m and NAME_KEY.search(key):
+                if m and NAME_KEY.search(key) and not CREDENTIAL_KEY.search(key):
                     v = m.group(1).strip("'\"")
                     if SAFE_NAME.match(v):
                         values.setdefault(key, v)
         else:
             for key, number in property_keys(text):
                 m = re.match(r"^\s*[^=:]+[=:]\s*(\S.*?)\s*$", lines[number - 1])
-                if m and NAME_KEY.search(key) and SAFE_NAME.match(m.group(1)):
+                if m and NAME_KEY.search(key) and not CREDENTIAL_KEY.search(key) and SAFE_NAME.match(m.group(1)):
                     values.setdefault(key, m.group(1))
     return values
 
@@ -607,7 +610,7 @@ def messaging(scan: Scan, modules: dict[str, dict]) -> list[dict]:
         # A topic injected with @Value("${key}") into a field that is then passed to .send(field, ...).
         fields = {m.group(2): m.group(1) for m in re.finditer(r"@Value\(\s*\"(\$\{[^\"]+\})\"\s*\)\s*(?:private\s+|protected\s+|final\s+)*String\s+(\w+)", src)}
         for m in re.finditer(r"\b\w+\.send\(\s*(\w+)\s*,", src):
-            if m.group(1) in fields and NAME_KEY.search(fields[m.group(1)]):
+            if m.group(1) in fields and NAME_KEY.search(re.sub(r"^\$\{|[:}].*$", "", fields[m.group(1)])):
                 out.append({"kind": "kafka", "direction": "produce", "topic": resolve(fields[m.group(1)], values), "module": mod,
                             "evidence": evidence(rel, src, m.start())})
         for m in re.finditer(r"(?:kafkaTemplate|KafkaTemplate)\w*\.send\(\s*\"([^\"]+)\"", src):
