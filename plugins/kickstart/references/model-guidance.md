@@ -28,6 +28,7 @@ The weights are the author's judgment, not a benchmark.
 | `spec`, `adr` | drafting criteria and records from answers | a Sonnet-class model is enough |
 | `claude-md` | mostly mechanical: commands, lint rules | a Sonnet-class model is enough |
 | `architecture`, `plan` | trade-offs, boundaries, risk | say nothing; the user's model fits |
+| `implement`, `mvp` | slice-by-slice code, tests and constraint checks | say nothing; the user's model fits |
 | `context-sync` | reasoning over diffs against documents | say nothing; the user's model fits |
 | `kickoff` | routing | not applicable |
 

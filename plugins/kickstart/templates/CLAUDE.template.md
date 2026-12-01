@@ -31,7 +31,7 @@ Mark any command you have not seen succeed with `(unverified)`.
 - `docs/context/ARCHITECTURE.md`: read before changing service boundaries, data stores or integrations.
 - `docs/adr/`: read before reversing a past technical decision; never edit, supersede with `/kickstart:adr`.
 - `docs/research/`: market, domain and regulation evidence behind the context documents; read before changing scope or rules.
-- `docs/specs/`: one spec and plan per feature; read the one for the feature at hand.
+- `docs/specs/`: spec, optional HTTP/data contract and plan per feature; read the ones for the feature at hand.
 
 ## Keeping docs current
 

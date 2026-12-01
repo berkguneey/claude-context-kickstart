@@ -121,8 +121,9 @@ flowchart LR
   D1 --> D2[2 constraints<br/>CONSTRAINTS.md]
   D2 --> D3[3 architecture<br/>ARCHITECTURE.md + ADRs]
   D3 --> D4[4 claude-md<br/>CLAUDE.md]
-  D4 --> S[spec + plan<br/>per feature]
-  S --> X[context-sync<br/>after each feature]
+  D4 --> S[spec + contract + plan<br/>per feature]
+  S --> I[implement<br/>slice by slice]
+  I --> X[context-sync<br/>after each feature]
   X -. drift found .-> D3
   A -. "startup, free tier, MVP" .-> M[mvp<br/>fast path]
   M --> S
@@ -209,12 +210,13 @@ Limits, stated plainly:
   Fetched pages are treated as untrusted data.
 - Skill descriptions share a listing with a character budget of 1% of the context
   window; with many skills installed, Claude Code drops descriptions of the least
-  used, which hurts matching. This marketplace's two plugins add 18 skills.
+  used, which hurts matching. This marketplace's two plugins add 19 skills.
   `/doctor` estimates the cost.
-- Twelve trigger cases are written under
-  [plugins/kickstart/evals](plugins/kickstart/evals/README.md): eight positive
-  phrasings (one Turkish) and four negative. One run of each passed (12 of 12); that is one run per
-  case without a no-plugin baseline, so it says little about variance.
+- Thirteen trigger cases are written under
+  [plugins/kickstart/evals](plugins/kickstart/evals/README.md): nine positive
+  phrasings (one Turkish) and four negative. One run of each of the first twelve passed (12 of 12);
+  that is one run per case without a no-plugin baseline, so it says little about variance. The
+  `implement-slice` case was added afterwards and has not been run.
 
 ## What you get
 
@@ -230,6 +232,7 @@ your-project/
     adr/0001-...md               decision records, supersede never edit
     research/001-topic.md        evidence behind the context docs, with sources
     specs/001-feature.md         Given/When/Then acceptance criteria
+    specs/001-feature.contract.md optional HTTP endpoints and SQL data model
     specs/001-feature.plan.md    vertical slices, test strategy, risks
 ```
 
@@ -290,8 +293,9 @@ Invoke as `/kickstart:<name>`.
 | `constraints` | capture NFRs, team, deployment, compliance, budget, deadlines | `docs/context/CONSTRAINTS.md` |
 | `architecture` | C4-lite, bounded contexts, stores, integrations, event flows; loads the stack pack | `docs/context/ARCHITECTURE.md`, ADRs |
 | `adr` | record, supersede, deprecate or list decisions | `docs/adr/NNNN-*.md` |
-| `spec` | specify one feature with Given/When/Then criteria | `docs/specs/NNN-slug.md` |
-| `plan` | turn a spec into vertical slices, tests and risks | `docs/specs/NNN-slug.plan.md` |
+| `spec` | specify one feature with Given/When/Then criteria (plus optional HTTP/SQL contract) | `docs/specs/NNN-slug.md`, `NNN-slug.contract.md` |
+| `plan` | turn a spec and contract into vertical slices, tests and risks | `docs/specs/NNN-slug.plan.md` |
+| `implement` | execute a plan slice by slice, test-first against ACs, contracts and ADRs | code, tests, plan checkboxes |
 | `claude-md` | generate, lint or audit a lean `CLAUDE.md` | `CLAUDE.md` (diff for existing files) |
 | `context-sync` | find drift between code and docs, propose patches; run after each feature | patches you approve |
 | `mvp` | take a startup or free-tier idea (Next.js, Vercel, Supabase and similar) to a plan, then a secure build; reads the providers' current free-tier terms first | `docs/research/NNN-free-tier-limits.md`, plan, code |
@@ -306,6 +310,11 @@ question; the one-line announcement of the routing did not appear in that run.
 
 Stack packs live in [plugins/kickstart/stacks](plugins/kickstart/stacks):
 
+- `backend-rest-sql`: language-agnostic HTTP/REST services backed by a
+  relational SQL database (PostgreSQL, MySQL, SQL Server, Oracle, SQLite):
+  money/percentage/time representation, concurrency control, RFC 9457 errors,
+  idempotency keys, pagination, append-only migrations, transaction boundaries,
+  real-DB integration tests.
 - `java-spring-kafka`: microservices, event-driven design, NoSQL, outbox,
   idempotent consumers, schema evolution, AsyncAPI, observability.
 - `expo-supabase`: React Native with Expo on a Supabase backend: row level
@@ -392,9 +401,10 @@ How it is wired, and what is and is not claimed:
 - **Research by default.** When you describe what you want to build, the plugin reads
   up on how such products work in the real world before it drafts: the market and
   who builds this, how existing products define the core concepts and where they
-  disagree, money and security pitfalls, the regulation topics to check, and typical
+  disagree, money and security pitfalls, the regulation topics that touch the product
+  (general awareness only, no legal texts chased), and typical
   architectures. It is thorough by default (at least 12 searches and 6 pages read in full, a stated
-  coverage tally, no skipped dimension) and
+  coverage tally) and
   says what it actually read in full, what came from search summaries, and what it
   could not verify (an empty page, an undecodable PDF). It does not invent market
   figures and it calls out vendor-written sources.
@@ -469,9 +479,10 @@ Several projects cover parts of this ground, and the overlap is real.
 - [github/spec-kit](https://github.com/github/spec-kit) is a much larger
   toolkit for spec-driven development: a CLI, many supported coding agents,
   and a constitution, specify, plan, tasks, implement loop with extensions. If
-  you want a full spec-to-implementation workflow across agents, use it. This
-  plugin's `spec` and `plan` skills cover similar artifacts for Claude Code
-  only, and stop before tasks and implementation.
+  you want a multi-agent CLI toolkit, use it. This plugin focuses on Claude
+  Code only, starting from project-level context (`kickoff`) through `spec` +
+  optional HTTP/SQL contract, vertical-slice `plan`, user-confirmed slice
+  execution (`implement`), and `context-sync`.
 - Starter repositories such as
   [centminmod/my-claude-code-setup](https://github.com/centminmod/my-claude-code-setup)
   and
@@ -509,8 +520,8 @@ plugins/kickstart/
   skills/<name>/SKILL.md + references/
   references/                        interview rules, state file, doc conventions
   templates/                         document skeletons the skills fill in
-  stacks/                            generic, java-spring-kafka, expo-supabase,
-                                     nextjs-supabase-vercel
+  stacks/                            generic, backend-rest-sql, java-spring-kafka,
+                                     expo-supabase, nextjs-supabase-vercel
   hooks/                             secret_guard.py, receipt.py, hooks.json
 assets/                              logo and social preview (SVG and PNG)
 examples/order-service-kafka/        complete fictional output
@@ -531,25 +542,33 @@ Checked on Claude Code 2.1.332:
 
 - `claude plugin validate . --strict` and `claude plugin validate ./plugins/kickstart --strict` pass.
 - Installing from the local marketplace works in an isolated profile.
-  `claude plugin details kickstart` reports an always-on cost it estimates at about 750 tokens
-  (before the `mvp` skill; an estimate).
+  `claude plugin details kickstart` reported an always-on cost of about 750 tokens
+  (measured before `mvp` and `implement` were added; an estimate).
 - Every `${CLAUDE_PLUGIN_ROOT}` path used by a skill exists in the installed copy.
 - `scripts/validate` passes: front matter, skill size, links, placeholders, document budgets,
-  ADR chains, spec and plan coverage, path safety, language.
-- Both hooks have tests (`scripts/test_secret_guard.py`, 27 cases; `scripts/test_receipt.py`, 11)
-  that run in CI, and both were exercised in a headless model session.
+  ADR chains, spec, contract and plan coverage, path safety, language.
+- Both hooks have tests (`scripts/test_secret_guard.py`, `scripts/test_receipt.py`)
+  that run in CI alongside `test_inventory.py`, `test_bench.py` and `test_validate.py`, and both hooks were exercised in a headless model session.
 - Three scripted headless end-to-end runs (`scripts/e2e`) of a full `kickoff` on an empty
   folder. The last one scored 0 failures on the scorecard: English documents, line budgets,
   draft status, research minimums, a receipt for every file, the tag on every turn, at most
   8 open questions per document, 5 replies in total.
+- A headless run (`scripts/e2e`) with a Turkish prompt for a campaign service on Java, PostgreSQL
+  and REST, without Kafka: `kickoff` started from the ordinary prompt, chose the `backend-rest-sql`
+  pack by itself, and four replies produced `PRODUCT.md`, `CONSTRAINTS.md`, five research dossiers
+  and an architecture draft; every scorecard check on the documents passed. The fifth reply hit
+  the account's usage limit. The architecture document and six ADRs were then
+  written by following the `architecture` skill by hand in another coding agent (no hooks, no
+  picker), which shows the instructions do not depend on one tool but is not a Claude Code run.
 - `engineering-rules` installs from the local marketplace in an isolated profile, lists 8
   skills, and the cached copy is the pinned commit with no executable files. Its skills were
   not exercised in a model session.
 
 Not verified here: how an interactive session draws the receipt, automatic activation from
-natural prompts beyond one run of twelve scripted prompts, the `mvp` build
-mode, the `expo-supabase` and `nextjs-supabase-vercel` packs in a live run, and a run with an
-existing codebase (brownfield). The answers in the headless runs were scripted,
+natural prompts beyond one run of twelve scripted prompts (the `implement-slice` eval was added
+afterwards), the `mvp` build mode, `spec` with a contract, `plan`, `implement` and `context-sync`
+on the `backend-rest-sql` pack, the `expo-supabase` and `nextjs-supabase-vercel` packs in a live
+run, and a run with an existing codebase (brownfield). The answers in the headless runs were scripted,
 so they show the flow, not what a stranger would answer. Reports from real sessions are the
 most useful contribution right now. The AsyncAPI example parses as YAML but was not linted
 with the AsyncAPI CLI.

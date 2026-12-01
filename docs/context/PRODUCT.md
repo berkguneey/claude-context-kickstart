@@ -1,7 +1,7 @@
 ---
 doc: product
 status: draft
-last-reviewed: 2026-11-30
+last-reviewed: 2026-12-01
 covers: []
 ---
 
@@ -34,16 +34,17 @@ context that is long, wrong in places, and silently out of date.
 
 ## First-release scope
 
-- Nine skills: kickoff, discover, constraints, architecture, adr, spec, plan,
-  claude-md, context-sync.
-- Stack packs: generic and java-spring-kafka.
-- Greenfield and brownfield modes.
+- Eleven skills: kickoff, discover, constraints, architecture, adr, spec, plan,
+  implement, claude-md, context-sync, mvp.
+- Stack packs: generic, backend-rest-sql, java-spring-kafka, expo-supabase,
+  nextjs-supabase-vercel.
+- Greenfield and brownfield modes, plus local secret-guard and receipt hooks.
 - Distribution as a Claude Code plugin through a GitHub marketplace.
 
 ## Non-goals
 
-- No code generation, scaffolding or task execution; spec-kit-style
-  implementation loops are out of scope.
+- No unconfirmed code generation or autonomous loops; `implement` and `mvp`
+  build mode write code only after explicit per-slice/plan approval.
 - No support for coding agents other than Claude Code in v0.1.
 - No automatic commits, pushes or pull requests.
 - No hosted service or GUI.

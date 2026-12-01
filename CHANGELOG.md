@@ -11,10 +11,15 @@ First version. I am still testing it locally, so nothing here is called stable.
 ### Added
 
 - Plugin `kickstart` and marketplace `context-kickstart`.
-- Ten skills: `kickoff`, `discover`, `constraints`, `architecture`, `adr`, `spec`, `plan`,
-  `claude-md`, `context-sync` and `mvp` (the free-tier MVP path, ADR 0014).
-- Stack packs: `generic`, `java-spring-kafka`, `expo-supabase` and `nextjs-supabase-vercel`.
+- Eleven skills: `kickoff`, `discover`, `constraints`, `architecture`, `adr`, `spec`, `plan`,
+  `implement` (RED -> GREEN vertical-slice execution, fresh verification gate, 2-attempt debugging stop, deviation tracking and end-of-feature compliance audit, ADR 0018), `claude-md`, `context-sync` and
+  `mvp` (the free-tier MVP path, ADR 0014).
+- Stack packs: `generic`, `backend-rest-sql` (language-agnostic HTTP/REST + relational SQL),
+  `java-spring-kafka`, `expo-supabase` and `nextjs-supabase-vercel`.
   `kickoff` asks what you build with instead of defaulting to `generic`.
+- Feature contract companion (`docs/specs/NNN-slug.contract.md`, template `CONTRACT.md`,
+  200-line budget) drafted alongside `spec` for HTTP endpoints and relational schemas, checked
+  by `scripts/validate` and `context-sync`, and reported by `hooks/receipt.py`.
 - Document templates, shared interview rules, state file and document conventions. Documents
   are `status: draft` until you say one is final, and open questions are capped at 8 per
   document, ranked, with unblocked gaps merged per theme.
@@ -27,6 +32,11 @@ First version. I am still testing it locally, so nothing here is called stable.
   unverified. Evidence is saved as dossiers under `docs/research/` (template `RESEARCH.md`).
 - Language policy (ADR 0011): every document is English; the conversation follows the language
   of the first message.
+- Regulation research is general awareness only: it names the rules that touch the product and
+  the layer that owns them, never chases legal texts, and may be skipped for projects it does not
+  concern (`references/domain-research.md`).
+- `scripts/e2e/run-turn.sh` resolves `parse.py` before it changes into the project folder, so it
+  no longer fails when started from the repository with a relative path.
 - Automatic activation from ordinary prompts with a gate question and a visible tag (ADR 0009),
   in Markdown only: tag as inline code, bold progress, progress in the picker header chip.
 - Model guidance: light phases suggest a step-down to a Sonnet-class model when the session

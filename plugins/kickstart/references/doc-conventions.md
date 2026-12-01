@@ -94,7 +94,8 @@ They are read on demand and never imported by `CLAUDE.md`.
 
 - ADRs: `docs/adr/NNNN-kebab-title.md`, four digits, next free number.
 - Specs: `docs/specs/NNN-kebab-title.md`, three digits, plans next to them as
-  `NNN-kebab-title.plan.md`.
+  `NNN-kebab-title.plan.md`, and optional HTTP/data contracts next to them as
+  `NNN-kebab-title.contract.md`.
 - Acceptance criteria inside a spec: `AC-1`, `AC-2`, ... stable once the spec is
   approved; add new numbers, never renumber.
 
@@ -107,6 +108,7 @@ They are read on demand and never imported by `CLAUDE.md`.
 | `ARCHITECTURE.md` | 150 lines |
 | ADR | 60 lines |
 | Spec | 150 lines |
+| Feature contract (`.contract.md`) | 200 lines |
 | Research dossier file | 150 lines |
 
 Budgets are a forcing function. When a document would exceed its budget, move

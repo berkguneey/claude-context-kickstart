@@ -1,5 +1,6 @@
 ---
 status: proposed
+supersedes: ADR-0006
 date: 2026-12-01
 deciders: author, pending maintainer review
 ---

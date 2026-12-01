@@ -117,9 +117,13 @@ Packs live in `${CLAUDE_PLUGIN_ROOT}/stacks/`. Read the directory; each pack's
 
 1. **Brownfield**: match the survey evidence against each pack's Detect section.
 2. **Greenfield**: match the intake answer against the packs' names and Detect
-   sections.
+   sections. When more than one pack matches, prefer the more specific one:
+   `java-spring-kafka` when Kafka or event-broker signals exist;
+   `backend-rest-sql` for HTTP/REST services on a relational SQL database
+   without Kafka; `expo-supabase` or `nextjs-supabase-vercel` when those
+   platforms match.
 3. **State the result in one line** with what matched, for example "Stack pack:
-   expo-supabase (you said Expo and Supabase)". The user can correct it.
+   backend-rest-sql (you said REST API and PostgreSQL)". The user can correct it.
 4. **Free-tier MVP signals**: the prompt or intake says MVP, startup, prototype, "free tier",
    "fast and cheap", or names Supabase, Vercel, Netlify, Cloudflare, Firebase, Neon, Upstash, Render
    or Railway. Say one line, for example "MVP signals (Supabase, Vercel): using the
@@ -197,7 +201,7 @@ When the phases the user wanted are done, print:
 
 - Files written and files skipped, as a list of paths, including the research dossier under `docs/research/`.
 - Open question count and where they live.
-- One picker for what comes next: **Spec and plan for the first feature** (`/kickstart:spec`),
+- One picker for what comes next: **Spec and plan for the first feature** (`/kickstart:spec`, followed by `/kickstart:plan` and `/kickstart:implement`),
   **Fast MVP: build now** (`kickstart:mvp build`, which reads the providers' current free-tier
   terms, plans, and builds test-first, never committing or pushing), or **Stop here**. Recommend
   the fast MVP when step 3.4 fired, the spec otherwise. Mention `/kickstart:context-sync` for

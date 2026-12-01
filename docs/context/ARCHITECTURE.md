@@ -1,7 +1,7 @@
 ---
 doc: architecture
 status: draft
-last-reviewed: 2026-11-30
+last-reviewed: 2026-12-01
 covers:
   - ".claude-plugin/**"
   - "plugins/**"
@@ -31,7 +31,7 @@ flowchart LR
 | Container | Responsibility | Tech | Owns |
 | :- | :- | :- | :- |
 | Marketplace manifest | lists the plugin | JSON | `.claude-plugin/marketplace.json` |
-| kickstart plugin | skills, shared rules, templates, stack packs | Markdown, JSON | `plugins/kickstart/` |
+| kickstart plugin | skills, rules, templates, stacks, local hooks and inventory script | Markdown, JSON, Python 3 | `plugins/kickstart/` |
 | Validation script | repository checks | Python 3, stdlib | `scripts/validate` |
 | CI | runs the script and `claude plugin validate` | GitHub Actions | `.github/workflows/` |
 | Examples | fictional complete output | Markdown, YAML | `examples/` |
@@ -106,6 +106,7 @@ flowchart LR
 | 0015 | Secret guard v2 | proposed |
 | 0016 | Ship read-only analysis scripts | proposed |
 | 0017 | Allow narrow local executables; no MCP servers, no network | proposed |
+| 0018 | Backend REST+SQL pack, feature contracts and implement skill | proposed |
 
 ## Open Questions
 

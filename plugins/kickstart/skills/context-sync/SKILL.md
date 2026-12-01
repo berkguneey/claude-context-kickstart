@@ -85,10 +85,12 @@ Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
    dependencies, topics or queues, endpoints, environment variables,
    migrations, containers, modules, and changed build or test commands. Use
    the stack pack's `Drift signals` section too.
-3. Compare spec statuses and acceptance criteria with the code: a spec marked
-   `approved` whose feature is now implemented is a candidate to become
-   `implemented`; a criterion with no matching test or behaviour is flagged,
-   not changed.
+3. Compare spec statuses, companion contracts (`docs/specs/*.contract.md`) and
+   acceptance criteria with the code: a spec marked `approved` whose feature is
+   now implemented is a candidate to become `implemented`; a changed endpoint,
+   table, constraint or migration that disagrees with a `.contract.md` file is a
+   finding; a criterion with no matching test or behaviour is flagged, not
+   changed.
 4. Check `CLAUDE.md` commands against current manifests and CI files.
 5. Language check: a document that is not in English is a finding. Propose one
    translation patch per document (see `doc-conventions.md`, Language); the user

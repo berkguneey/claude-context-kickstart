@@ -153,5 +153,52 @@ class Hygiene(unittest.TestCase):
         self.assertEqual(mod.errors, [])
 
 
+VALID_SPEC = (
+    "---\nspec: 001\ntitle: Campaigns\nstatus: draft\ndate: 2026-12-01\n---\n\n"
+    "# 001. Campaigns\n\n### AC-1\nGiven a cart\nWhen applied\nThen discounted\n"
+)
+VALID_CONTRACT = (
+    "---\ncontract-for: docs/specs/001-campaigns.md\nstatus: draft\ndate: 2026-12-01\n---\n\n"
+    "# Contract: Campaigns\n\n## Endpoints\n\n- `POST /campaigns`\n\n## Open Questions\n\n- [ ] None yet\n"
+)
+
+
+class SpecContract(unittest.TestCase):
+    def run_check(self, contract_text: str, create_spec: bool = True) -> list[str]:
+        mod = load()
+        root = Path(tempfile.mkdtemp(prefix="validate-contract-")).resolve()
+        sdir = root / "docs" / "specs"
+        sdir.mkdir(parents=True)
+        if create_spec:
+            (sdir / "001-campaigns.md").write_text(VALID_SPEC)
+        (sdir / "001-campaigns.contract.md").write_text(contract_text)
+        mod.ROOT = root
+        mod.errors.clear()
+        mod.check_specs(root)
+        return list(mod.errors)
+
+    def test_valid_contract_passes(self):
+        self.assertEqual(self.run_check(VALID_CONTRACT), [])
+
+    def test_contract_with_missing_spec_fails(self):
+        found = self.run_check(VALID_CONTRACT, create_spec=False)
+        self.assertTrue(any("contract-for" in e for e in found), found)
+
+    def test_contract_with_invalid_status_fails(self):
+        bad = VALID_CONTRACT.replace("status: draft", "status: shipped")
+        found = self.run_check(bad)
+        self.assertTrue(any("status" in e for e in found), found)
+
+    def test_contract_missing_open_questions_fails(self):
+        bad = VALID_CONTRACT.replace("## Open Questions\n\n- [ ] None yet\n", "")
+        found = self.run_check(bad)
+        self.assertTrue(any("Open Questions" in e for e in found), found)
+
+    def test_contract_over_200_lines_fails(self):
+        bad = VALID_CONTRACT + ("extra line\n" * 200)
+        found = self.run_check(bad)
+        self.assertTrue(any("200-line" in e for e in found), found)
+
+
 if __name__ == "__main__":
     unittest.main()

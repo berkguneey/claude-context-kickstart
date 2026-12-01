@@ -50,11 +50,13 @@ Derive the questions from the intake. Cover every dimension that applies:
 2. **Domain semantics**: how existing products define the core concepts and
    where they disagree (ordering, combining, edge cases), with worked examples.
 3. **Data, money, security and abuse pitfalls.**
-4. **Regulation and standards**: topics only, never legal advice. Use the
-   jurisdiction from the intake. An unknown jurisdiction is not a reason to skip
-   this dimension: research the main regimes (for example the EU, the US, the UK, and
-   the user's own market when their language or the intake suggests one), label them
-   as such, and record the jurisdiction as an Open Question.
+4. **Regulation and standards**: general awareness only, topics never legal advice.
+   Note which rules touch this product and which layer owns them; do not chase
+   primary legal texts (gazettes, statutes) and do not build a design around a
+   rule the service does not enforce. Use the jurisdiction from the intake; when it
+   is unknown, name the main regimes briefly and record the jurisdiction as an Open
+   Question. Skip the dimension, and say why in the tally, when the intake makes it
+   irrelevant (for example an internal tool with no personal data or money).
 5. **Architecture patterns and their trade-offs.**
 
 A dimension may be skipped only when the intake makes it irrelevant, and the tally

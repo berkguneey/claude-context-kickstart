@@ -56,10 +56,11 @@ Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
 ## Before you ask anything
 
 1. Resolve the spec: use the argument; otherwise list `docs/specs/*.md` that
-   are not plans and ask which one. Read it fully, plus ARCHITECTURE.md,
-   CONSTRAINTS.md and the ADRs the spec links to.
+   are not plans or contracts and ask which one. Read it fully, plus its
+   companion contract (`docs/specs/NNN-slug.contract.md`) when present,
+   ARCHITECTURE.md, CONSTRAINTS.md and the ADRs the spec links to.
 2. If `NNN-slug.plan.md` exists, read it and offer patch mode.
-3. Check the spec for Open Questions marked `blocking`. If any exist, list them
+3. Check the spec and companion contract for Open Questions marked `blocking`. If any exist, list them
    and ask: resolve now (hand back to `kickstart:spec`), plan around them with
    explicit assumptions recorded as risks, or stop. Recommend resolving.
 4. If the spec status is `draft`, say so and ask whether to proceed anyway.
@@ -73,7 +74,9 @@ Details and examples: [references/slicing.md](references/slicing.md).
 
 Draft first (budget: 1 reply, 2 if the user edits; protocol `${CLAUDE_PLUGIN_ROOT}/references/review-and-write.md`):
 
-1. **Propose in one message**: slices derived from the acceptance criteria (the
+1. **Propose in one message**: slices derived from the acceptance criteria (and
+   aligned with the endpoints, constraints and migrations in
+   `docs/specs/NNN-slug.contract.md` when present; the
    first is a walking skeleton that proves the riskiest integration end to end),
    3 to 7 tasks per slice, the test strategy per slice (level and the harness the
    project already uses; if unknown, an Open Question), risks with mitigations,
@@ -95,8 +98,9 @@ After the "write" reply, without asking again:
    appears in at least one slice. If one is uncovered, say so and ask once.
 2. Create `docs/specs/NNN-slug.plan.md`. Set front matter `spec:` to the spec path,
    `status: draft`, `date` from `date -u +%F`.
-3. Suggest the end of the loop: when implementation is done, run
-   `/kickstart:context-sync`.
+3. Offer the next step: `/kickstart:implement docs/specs/NNN-slug.plan.md` to
+   build slice by slice test-first against the spec, contract and ADRs, and
+   `/kickstart:context-sync` once implementation is done.
 
 ## Done when
 

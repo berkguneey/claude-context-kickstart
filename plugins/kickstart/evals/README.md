@@ -13,6 +13,6 @@ claude plugin eval .                            # 3 runs per arm, with and witho
 ```
 
 First measurement, 2026-12-01 (`--runs 1 --ablation none`): 12 of 12 passed, $1.10. One run per
-case and no no-plugin baseline arm, so it says little about variance. If a positive case
-fails, adjust the skill's description and run again; if a negative case fails, make
+case and no no-plugin baseline arm, so it says little about variance. The `implement-slice` case
+was added after that measurement and has not been run yet. If a positive case fails, adjust the skill's description and run again; if a negative case fails, make
 the description more specific.

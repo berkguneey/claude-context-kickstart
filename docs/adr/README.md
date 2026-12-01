@@ -21,3 +21,4 @@ one. Records marked proposed await maintainer review.
 - [0015](0015-secret-guard-v2.md): Secret guard v2 (proposed)
 - [0016](0016-ship-read-only-analysis-scripts.md): Ship read-only analysis scripts (proposed)
 - [0017](0017-executables-narrow-exception-no-mcp.md): Allow narrow local executables; keep MCP servers and network access out (proposed, supersedes 0006)
+- [0018](0018-backend-rest-sql-contracts-and-implement-skill.md): Backend REST+SQL pack, feature contracts and implement skill (proposed)

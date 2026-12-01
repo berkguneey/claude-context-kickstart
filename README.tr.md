@@ -46,7 +46,14 @@ doğrulatır. Mevcut hiçbir dosyanın üzerine yazmaz.
 ## Skill'ler
 
 `kickoff`, `discover`, `constraints`, `architecture`, `adr`, `spec`, `plan`,
-`claude-md`, `context-sync`, `mvp`. Stack pack'ler: `generic`, `java-spring-kafka`
+`implement`, `claude-md`, `context-sync`, `mvp`. `spec` HTTP endpoint veya SQL
+tablosu ekleyen özelliklerde yanına `docs/specs/NNN-slug.contract.md` (API + veri
+modeli kontratı) üretebilir; `implement` ise onaylanan planı dilim dilim, kabul
+kriteri testleriyle ve ADR/mimari sınırlarına uyarak uygular (commit/push yapmaz).
+
+Stack pack'ler: `generic`, `backend-rest-sql` (dil-bağımsız REST + ilişkisel SQL:
+para/yüzde/zaman temsili, concurrency kilidi, idempotency key, RFC 9457 hata
+formatı, append-only migration, gerçek DB container testleri), `java-spring-kafka`
 (mikroservis, event-driven tasarım, NoSQL, outbox, idempotent consumer, şema
 evrimi, AsyncAPI, gözlemlenebilirlik), `expo-supabase` (RLS ve rol matrisi, migration,
 EAS release) ve `nextjs-supabase-vercel` (free-tier MVP: RLS, pooled bağlantı, free plan
@@ -88,9 +95,13 @@ tasarımı skill'i yok.
 
 ## Doğrulama durumu
 
-Manifest ve kurulum akışı Claude Code 2.1.332 ile doğrulandı. Canlı model
-oturumunda röportaj davranışı bu depoda henüz doğrulanmadı; gerçek oturum
-raporları en değerli katkıdır. Ayrıntı: README.md, "Verification status".
+Manifest ve kurulum akışı Claude Code 2.1.332 ile doğrulandı. `scripts/validate`,
+hook/inventory/validator birim testleri, 3 adet senaryolu headless E2E `kickoff`
+koşumu (son koşumda scorecard 0 hata) ve 12/12 temel trigger eval geçti.
+İnteraktif oturumda makbuz görünümü, brownfield uçtan uca akış, `mvp` build modu
+ve yeni eklenen `implement` / `backend-rest-sql` canlı oturumda henüz
+doğrulanmadı; gerçek oturum raporları en değerli katkıdır. Ayrıntı: README.md,
+"Verification status".
 
 ## Lisans
 

@@ -10,7 +10,8 @@ set -euo pipefail
 N="${1:?turn number}"; PROMPT="${2:?prompt}"
 DIR="${KICKSTART_E2E_DIR:?set KICKSTART_E2E_DIR to an empty folder}"
 LOGS="${KICKSTART_E2E_LOGS:-${TMPDIR:-/tmp}/kickstart-e2e}"
-PLUGIN="${KICKSTART_E2E_PLUGIN:-$(cd "$(dirname "$0")/../.." && pwd)/plugins/kickstart}"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PLUGIN="${KICKSTART_E2E_PLUGIN:-$(cd "$SCRIPT_DIR/../.." && pwd)/plugins/kickstart}"
 MAX_BUDGET="${MAX_BUDGET:-10}"
 mkdir -p "$LOGS"; cd "$DIR"
 RES=()
@@ -34,4 +35,4 @@ for line in open(f"{logs}/turn{n}.jsonl"):
         open(f"{logs}/sid.txt", "w").write(e["session_id"])
         break
 PY
-python3 "$(dirname "$0")/parse.py" "$LOGS/turn$N.jsonl"
+python3 "$SCRIPT_DIR/parse.py" "$LOGS/turn$N.jsonl"

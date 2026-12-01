@@ -518,6 +518,23 @@ def check_specs(root: Path) -> None:
     if not sdir.is_dir():
         return
     for f in sorted(sdir.glob("[0-9][0-9][0-9]-*.md")):
+        if f.name.endswith(".contract.md"):
+            text = read(f)
+            fm_text, _ = split_front_matter(text)
+            if fm_text is None:
+                err(f, "contract needs front matter")
+                continue
+            fm = parse_front_matter(fm_text)
+            spec = confined(root, str(fm.get("contract-for", "")))
+            if spec is None or not spec.is_file():
+                err(f, f"contract-for does not point to an existing spec: {fm.get('contract-for')}")
+            if fm.get("status") not in ("draft", "approved"):
+                err(f, "status must be draft or approved")
+            if not re.search(r"^## Open Questions\s*$", text, re.M):
+                err(f, "missing '## Open Questions' section")
+            if len(text.rstrip("\n").split("\n")) > 200:
+                err(f, "contract exceeds the 200-line budget")
+            continue
         if f.name.endswith(".plan.md"):
             fm_text, body = split_front_matter(read(f))
             fm = parse_front_matter(fm_text or "")

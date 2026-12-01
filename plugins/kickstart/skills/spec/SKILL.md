@@ -11,8 +11,10 @@ allowed-tools:
 
 # spec
 
-Produces `docs/specs/NNN-slug.md`. Template:
-`${CLAUDE_PLUGIN_ROOT}/templates/SPEC.md`.
+Produces `docs/specs/NNN-slug.md` (and `docs/specs/NNN-slug.contract.md` when
+the feature adds or changes HTTP endpoints or relational tables). Templates:
+`${CLAUDE_PLUGIN_ROOT}/templates/SPEC.md` and
+`${CLAUDE_PLUGIN_ROOT}/templates/CONTRACT.md`.
 
 ## Interview rules (binding)
 
@@ -75,11 +77,16 @@ Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
    template.
 2. **Draft everything in one message**: scope (in and out), all acceptance
    criteria as Given/When/Then, edge cases and failures, contract changes,
-   non-functional impact and dependencies. Use the domain brief and the stack
+   non-functional impact and dependencies. When the feature introduces or
+   modifies HTTP endpoints or relational tables, also draft the companion
+   contract (`docs/specs/NNN-slug.contract.md`, template `CONTRACT.md`:
+   endpoints, request/response/error shapes, tables, exact money/time types,
+   constraints, indexes, concurrency control and migration notes) so
+   `SPEC.md` stays within 150 lines. Use the domain brief and the stack
    pack's `Spec prompts`, plus the edge cases the dossier shows other products handle. Tag items that did not come from the user with their
    origin (`(inferred: ...)`, `(researched: ...)`, `(default)`); show criteria as a numbered list.
 3. **Review and write, in one message** (`${CLAUDE_PLUGIN_ROOT}/references/review-and-write.md`): the draft; `Will write:
-   docs/specs/NNN-slug.md (about N lines, status: draft)`; at most three questions
+   docs/specs/NNN-slug.md (about N lines, status: draft)` plus `docs/specs/NNN-slug.contract.md (about M lines, status: draft)` when applicable; at most three questions
    for gaps nobody else can fill (unanswered items become Open Questions, `blocking`
    when a criterion cannot be written or tested without them); one picker: Write it
    (Recommended) / Edit some / Drop some / Stop here.
@@ -97,6 +104,8 @@ After the "write" reply, without asking again:
    never change once the spec is approved.
 2. Create `docs/specs/NNN-slug.md` with `status: draft` (`approved` only when the
    user says so and no blocking question remains). Set `date` from `date -u +%F`.
+   When a companion contract was confirmed, create `docs/specs/NNN-slug.contract.md`
+   with `contract-for: docs/specs/NNN-slug.md` (within 200 lines) in the same step.
 3. Offer the next step: `/kickstart:plan docs/specs/NNN-slug.md`.
    If the spec has Open Questions that block criteria, say which, and recommend
    resolving them first.
