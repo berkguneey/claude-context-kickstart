@@ -45,10 +45,13 @@ Ask once, then write after the usual confirmation:
 
 ## What the plugin enforces, and what it does not
 
-The plugin ships a guard (`hooks/secret_guard.py`) that runs before Write, Edit, Read and
-Bash calls. It blocks: a secret written into a file git does not ignore, reading secret files,
-`git add` of secret files, a `git commit` that adds something that looks like a secret, and
-secrets on a command line. It only recognises well-known, high-confidence formats. It does not
+The plugin ships a guard (`hooks/secret_guard.py`, ADR 0013 and 0015) that runs before Write,
+Edit, Read, Grep and Bash calls. It blocks: a secret written into a file git does not ignore,
+reading secret files (`.env`, private keys, key stores) and config files that hold a secret
+(`application*.yml`, `settings.xml`, shell rc files; the message names the line, never the
+value), Grep on a secret file, printing named secret variables, `git add` of secret files, a
+`git commit` that adds something that looks like a secret, and secrets on a command line. It only
+recognises well-known, high-confidence formats (and a key/value rule for config files). It does not
 see commits you make yourself outside Claude Code, secrets in formats it does not know,
 or reads through other tools. It parses shell commands (separators, substitutions, redirects,
 git's global options, interpreter one-liners) but a shell can always be made to read a file in
@@ -59,6 +62,23 @@ the plan; check), and consider a pre-commit scanner such as gitleaks for your ow
 user installs it; this plugin does not install tools.
 
 Set `KICKSTART_SECRET_GUARD=off` to switch the guard off for a session.
+`KICKSTART_GUARD_LOG=<path>` appends one JSON line per block or error (time, tool, rule, file
+name, decision), never the value or the command. A file with a fake secret that you still want
+read (a test fixture) goes in `.kickstart/secret-allow`, one path per line.
+
+If the guard itself fails (an unreadable call, an internal error) the call goes through and the
+guard prints one notice per session, "this call was not checked". It cannot announce that it is
+missing: the hook runs `python3`, and where that command does not exist (often on Windows) the
+hook errors without blocking and the guard is silently off. Whether hook commands run through a
+POSIX shell on Windows, and whether `python` works there, was not tested; check before relying
+on it.
+
+Not covered: commands that name a secret file are blocked unless the command cannot show its
+content (`rm`, `mv`, `ls`, `docker run --env-file` and a few more), so a legitimate use that is
+not on that list needs the off switch. Prefixes were checked against vendor documentation where
+it exists: GitLab `glpat-` and Azure `AccountKey=` yes, npm `npm_` from a GitHub blog post
+only, Atlassian `ATATT3` from secondary sources only, Bitbucket `BBDC-` not found anywhere and
+so not matched.
 
 ## If a secret was committed
 

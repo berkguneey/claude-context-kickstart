@@ -18,3 +18,4 @@ one. Records marked proposed await maintainer review.
 - [0012](0012-one-reply-per-phase-and-draft-by-default.md): One reply per phase; documents are drafts until no open question remains (proposed)
 - [0013](0013-ship-a-secret-guard-hook.md): Ship a secret-guard hook (proposed)
 - [0014](0014-free-tier-mvp-path.md): A free-tier MVP path (proposed)
+- [0015](0015-secret-guard-v2.md): Secret guard v2 (proposed)

@@ -2,10 +2,13 @@
 
 ## Scope
 
-This repository contains Markdown, JSON and a Python validation script. The
-plugin has no hooks, no MCP servers and no executables. Its skills instruct
-Claude to read files in the user's project and to write documents only after
-the user confirms.
+This repository contains Markdown, JSON, Python scripts and two hooks. The plugin ships
+no MCP servers. The hooks (`plugins/kickstart/hooks/`, ADR 0013 and ADR 0015) are small
+standard-library Python programs that run locally, never use the network, and are described
+in the README: a PreToolUse secret guard and a PostToolUse receipt printer. The guard reads
+files and runs read-only `git` commands before the user approves a call, which is why it
+never executes anything a command or a repository config names. Skills instruct Claude to
+read files in the user's project and to write documents only after the user confirms.
 
 Reports that matter most:
 
@@ -13,6 +16,9 @@ Reports that matter most:
   without confirmation.
 - A skill that reads secrets (`.env*`, key files) or sends project content
   anywhere.
+- A way to make a hook run code of an attacker's choosing, or a command or tool call that
+  gets a secret past the secret guard (a bypass). The guard is a seat belt and a determined
+  bypass exists; a reproducible one is still worth reporting.
 - A way for repository content to make `scripts/validate` read or probe files
   outside the checkout.
 - A template or example that contains a credential or a personal path.

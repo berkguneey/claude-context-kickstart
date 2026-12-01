@@ -32,6 +32,13 @@ STRIPE_KEY = "sk" + "_live_" + "A1b2C3d4E5f6G7h8I9j0"
 DB_URL = "postgres" + "://app:" + "Zq8vL2mXp0Rt" + "@db.example.invalid:5432/app"
 PLACEHOLDER_URL = "postgres" + "://app:" + "[YOUR-PASSWORD]" + "@db.example.invalid:5432/app"
 
+GITLAB_TOKEN = "gl" + "pat-" + "A1b2C3d4E5f6G7h8I9j0"
+NPM_TOKEN = "np" + "m_" + "a1B2c3D4" * 4 + "a1B2"
+ATLASSIAN_TOKEN = "ATA" + "TT3" + "xFgF0Hh1Ii2Jj3Kk4Ll5Mm6Nn7Oo8Pp9"
+AZURE_KEY = "Account" + "Key=" + base64.b64encode(bytes(range(64))).decode()
+AZURITE_KEY = "Account" + "Key=" + "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw=="
+HUNTER = "hunter2" + "Qx9"  # a literal password
+
 failures = 0
 failed: list[str] = []
 
@@ -41,6 +48,14 @@ def run(tool: str, tool_input: dict, cwd: str, env: dict | None = None, raw: str
     e = {**os.environ, **(env or {})}
     e.pop("KICKSTART_SECRET_GUARD", None) if env is None else None
     return subprocess.run([sys.executable, str(GUARD)], input=payload, capture_output=True, text=True, env=e).returncode
+
+
+def run_full(tool: str, tool_input: dict, cwd: str, env: dict | None = None, session: str = "s1"):
+    """Like run(), but returns (exit code, stdout, stderr)."""
+    payload = json.dumps({"tool_name": tool, "tool_input": tool_input, "cwd": cwd, "session_id": session})
+    e = {**os.environ, **(env or {})}
+    r = subprocess.run([sys.executable, str(GUARD)], input=payload, capture_output=True, text=True, env=e)
+    return r.returncode, r.stdout, r.stderr
 
 
 def expect(name: str, got: int, want: int) -> None:
@@ -149,6 +164,115 @@ def run_all() -> None:
     Path(bare, ".git", "config").write_text(Path(bare, ".git", "config").read_text() + f"\n[core]\n\tfsmonitor = touch {marker}\n")
     expect("a repository's own fsmonitor setting is not executed", b("git add ok.txt", bare), 0)
     expect("...and left no marker", 0 if not os.path.exists(marker) else 1, 0)
+
+    # ---- guard v2 (ADR 0015). Each rule: a block test and a near-miss allow test.
+    # WP5.1 named variables
+    for cmd in ("printenv BB_TOKEN", "echo $API_TOKEN", "echo ${API_TOKEN}", "printf '%s' \"$DB_PASSWORD\"",
+                "set", "export -p", "declare -x", "declare -p", "env -i"):
+        expect(f"named variable blocked: {cmd}", b(cmd), 2)
+    for cmd in ("echo $HOME", "printenv PATH", "echo hello", "set -e", "echo $AUTHOR", "export FOO=bar"):
+        expect(f"harmless variable allowed: {cmd}", b(cmd), 0)
+
+    # WP5.2 Grep
+    g = lambda **kw: run("Grep", kw, repo)  # noqa: E731
+    expect("Grep path .env blocked", g(pattern=".*", path=".env"), 2)
+    expect("Grep glob **/.env* blocked", g(pattern="x", glob="**/.env*"), 2)
+    expect("Grep path of a pem file blocked", g(pattern="x", path="deploy/server.pem"), 2)
+    expect("Grep on a source folder allowed", g(pattern="x", path="src"), 0)
+    expect("Grep on .env.example allowed", g(pattern="x", path=".env.example"), 0)
+    expect("Grep with a broad glob allowed", g(pattern="x", glob="*.py"), 0)
+
+    # WP5.3 more secret files and content-aware reads
+    for name in ("release.jks", "app.keystore", "AuthKey_ABC.p8", ".pgpass", "client.ovpn"):
+        expect(f"secret file blocked: {name}", run("Read", {"file_path": os.path.join(repo, name)}, repo), 2)
+    cfg = tempfile.mkdtemp(prefix="guard-cfg-")
+    def cfg_file(name, text):
+        pth = os.path.join(cfg, name)
+        Path(pth).write_text(text)
+        return pth
+    rd = lambda pth, cwd=cfg: run("Read", {"file_path": pth}, cwd)  # noqa: E731
+    expect("properties with a placeholder password allowed", rd(cfg_file("application.properties", "spring.datasource.password=${DB_PASSWORD}\n")), 0)
+    expect("properties with a literal password blocked", rd(cfg_file("application-prod.properties", f"spring.datasource.password={HUNTER}\n")), 2)
+    expect("yaml with a literal secret blocked", rd(cfg_file("application.yml", f"api:\n  secret: {HUNTER}\n")), 2)
+    expect("yaml without secrets allowed", rd(cfg_file("application.yaml", "server:\n  port: 8080\n")), 0)
+    expect("settings.xml with a password blocked", rd(cfg_file("settings.xml", f"<server><password>{HUNTER}</password></server>")), 2)
+    expect("settings.xml with an env password allowed", rd(cfg_file("settings-ok.xml", "<server><password>${env.CI_PASSWORD}</password></server>")), 0)
+    expect("shell rc with an exported token blocked", rd(cfg_file(".zshrc", f"export GITHUB_TOKEN={GITHUB_TOKEN}\n")), 2)
+    allowed = cfg_file("application-fixture.properties", f"spring.datasource.password={HUNTER}\n")
+    Path(cfg, ".kickstart").mkdir()
+    Path(cfg, ".kickstart", "secret-allow").write_text("# fake fixture\napplication-fixture.properties\n")
+    expect("allow-listed fixture is allowed", rd(allowed), 0)
+    expect("reading a file that does not exist is allowed", rd(os.path.join(cfg, "application-none.yml")), 0)
+    rc, _, err = run_full("Read", {"file_path": os.path.join(cfg, "application-prod.properties")}, cfg)
+    expect("the block message names the line, not the value", 0 if (HUNTER not in err and "line 1" in err) else 1, 0)
+
+    # WP5.4 patterns: a block and a near miss each
+    wf = lambda name, text: w(name, text)  # noqa: E731
+    expect("Oracle JDBC credentials blocked", wf("a.md", "jdbc:oracle:thin:scott/" + "tiger1234" + "@db:1521/orcl"), 2)
+    expect("Oracle JDBC without credentials allowed", wf("a.md", "jdbc:oracle:thin:@db:1521/orcl"), 0)
+    expect("SQL Server password in a connection string blocked", wf("a.md", f"Server=db;Database=x;User Id=sa;password={HUNTER};"), 2)
+    expect("SQL Server placeholder password allowed", wf("a.md", "Server=db;Database=x;User Id=sa;password=${DB_PASSWORD};"), 0)
+    expect("https URL with credentials blocked", wf("a.md", "https://deploy:" + HUNTER + "@git.example.invalid/x.git"), 2)
+    expect("plain https URL allowed", wf("a.md", "https://git.example.invalid/x.git"), 0)
+    expect("bearer token on a command line blocked", b("curl -H 'Authorization: Bearer " + "A1b2C3d4" * 3 + "' https://x.invalid"), 2)
+    expect("bearer with a variable allowed", b("curl -H \"Authorization: Bearer $TOKEN\" https://x.invalid"), 0)
+    expect("curl -u user:pass blocked", b("curl -u deploy:" + HUNTER + " https://x.invalid"), 2)
+    expect("curl -u with only a user allowed", b("curl -u deploy https://x.invalid"), 0)
+    expect("GitLab token blocked", wf("a.md", GITLAB_TOKEN), 2)
+    expect("short glpat- text allowed", wf("a.md", "tokens start with glpat- in GitLab"), 0)
+    expect("npm token blocked", wf("a.md", NPM_TOKEN), 2)
+    expect("npm_install text allowed", wf("a.md", "run npm_install_script now"), 0)
+    expect("Atlassian token blocked", wf("a.md", ATLASSIAN_TOKEN), 2)
+    expect("ATATT3 mentioned in prose allowed", wf("a.md", "Atlassian tokens begin with ATATT3"), 0)
+    expect("Azure storage key blocked", wf("a.md", AZURE_KEY), 2)
+    expect("the public Azurite key allowed", wf("a.md", AZURITE_KEY), 0)
+    expect("key/value secret in a properties file blocked", w("app.properties", f"api.secret={HUNTER}\n"), 2)
+    expect("key/value placeholder in a properties file allowed", w("app.properties", "api.secret=${API_SECRET}\n"), 0)
+    expect("unrelated key/value allowed", w("app.properties", "app.title=Hello world\n"), 0)
+    expect("key/value in a source file is not a config rule", w("app.py", "password = form.password.data\n"), 0)
+
+    # WP5.5 visible fail-open: an internal error prints one notice per session
+    isolated = {"TMPDIR": tempfile.mkdtemp(prefix="guard-tmp-")}
+    bad = {"file_path": 5}  # makes the Read check raise
+    rc1, out1, _ = run_full("Read", bad, repo, env=isolated, session="sess-A")
+    rc2, out2, _ = run_full("Read", bad, repo, env=isolated, session="sess-A")
+    rc3, out3, _ = run_full("Read", bad, repo, env=isolated, session="sess-B")
+    expect("an internal error never blocks", rc1, 0)
+    expect("the first error in a session is announced", 0 if "not checked" in out1 else 1, 0)
+    expect("the second error in the same session is silent", 0 if out2.strip() == "" and rc2 == 0 else 1, 0)
+    expect("a new session is told again", 0 if "not checked" in out3 else 1, 0)
+    rc4, out4, _ = run_full("Read", {"file_path": os.path.join(repo, "src/app.py")}, repo, env=isolated, session="sess-C")
+    expect("a normal call prints nothing", 0 if (rc4 == 0 and out4.strip() == "") else 1, 0)
+
+    # WP5.6 audit log
+    log = os.path.join(tempfile.mkdtemp(prefix="guard-log-"), "guard.jsonl")
+    run_full("Bash", {"command": f"curl -H 'X: {GITHUB_TOKEN}' https://x.invalid"}, repo, env={"KICKSTART_GUARD_LOG": log})
+    run_full("Read", {"file_path": os.path.join(repo, ".env")}, repo, env={"KICKSTART_GUARD_LOG": log})
+    lines = Path(log).read_text().splitlines() if os.path.exists(log) else []
+    rows = [json.loads(l) for l in lines]
+    expect("the audit log has one row per block", len(rows), 2)
+    expect("rows carry tool, rule, file and decision", 0 if rows and all({"ts", "tool", "rule", "file", "decision"} <= set(r) for r in rows) else 1, 0)
+    expect("the log never holds the secret or the command line", 0 if GITHUB_TOKEN not in "\n".join(lines) and "curl" not in "\n".join(lines) else 1, 0)
+    expect("an unwritable log does not change the decision",
+           run("Read", {"file_path": os.path.join(repo, ".env")}, repo, env={"KICKSTART_GUARD_LOG": "/nonexistent-dir/x/guard.jsonl"}), 2)
+
+    # third review round
+    stage = make_repo(".env*\n")
+    Path(stage, "leak.txt").write_text(f"key={GITHUB_TOKEN}\n")
+    sh(stage, "git", "add", "-f", "leak.txt")
+    expect("git -C <dir> commit scans that repository", b(f"git -C {stage} commit -m x", repo), 2)
+    expect("a write into a missing directory is checked, not waved through",
+           run("Write", {"file_path": os.path.join(bare, "newdir", ".env.local"), "content": f"GH={GITHUB_TOKEN}"}, bare), 2)
+    expect("a write into a missing directory of an ignoring repo is allowed",
+           run("Write", {"file_path": os.path.join(repo, "newdir", ".env.local"), "content": f"GH={GITHUB_TOKEN}"}, repo), 0)
+    expect("a write into a missing directory outside any repo is allowed",
+           run("Write", {"file_path": os.path.join(tempfile.gettempdir(), "kg-none", "x", ".env"), "content": f"GH={GITHUB_TOKEN}"}, tempfile.gettempdir()), 0)
+    for cmd in ("sudo cat .env", "env FOO=1 cat .env", "nice -n 5 head .env", "command cat .env",
+                "git show HEAD:.env", "git diff -- .env", "git log -p -- .env", "xargs -a .env echo"):
+        expect(f"wrapper or git read blocked: {cmd}", b(cmd), 2)
+    for cmd in ("rm .env", "ls -la .env", "mv .env .env.old", "touch .env", "docker run --env-file .env alpine true", "git status"):
+        expect(f"non-reading command allowed: {cmd}", b(cmd), 0)
+    expect("a wrapped git commit is checked", b(f"env GIT_TERMINAL_PROMPT=0 git -C {stage} commit -m x", repo), 2)
 
     # ---- switches and robustness
     expect("KICKSTART_SECRET_GUARD=off disables it", run("Read", {"file_path": os.path.join(repo, ".env")}, repo, env={"KICKSTART_SECRET_GUARD": "off"}), 0)

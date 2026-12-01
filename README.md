@@ -323,15 +323,19 @@ real values in git-ignored files or the host's settings, public prefixes such as
 | It blocks | It allows |
 | :- | :- |
 | a recognisable secret written into a file git does not ignore | the same value in a git-ignored `.env.local` |
-| reading `.env`, private keys, `credentials*.json` | `.env.example` |
+| reading `.env`, private keys, key stores, `credentials*.json`, and config files that hold a secret | `.env.example`, config files with `${PLACEHOLDER}` values |
+| Grep on a secret file, `printenv TOKEN`, `echo $API_TOKEN` | `echo $HOME`, `printenv PATH` |
 | `git add` of secret files, `git commit` of staged secrets | a Supabase anon key (public by design) |
-| a secret on a command line | placeholders such as `[YOUR-PASSWORD]` |
+| a secret on a command line (token formats, `curl -u`, bearer) | placeholders such as `[YOUR-PASSWORD]` |
 
 It knows well-known formats only, runs locally with `python3`, never touches the network, and
-fails open if anything goes wrong. It does not see commits you make outside Claude Code, so also
-turn on secret scanning on your remote. Verified live: a token written to `README.md` and to an
-unignored `.env.local` was blocked. `KICKSTART_SECRET_GUARD=off` disables it
-([ADR 0013](docs/adr/0013-ship-a-secret-guard-hook.md)).
+fails open if it breaks, with one notice per session so you know. A shell can always be made to
+read a file in a way no simple parser predicts, so a determined bypass exists. It does not see
+commits you make outside Claude Code, so also turn on secret scanning on your remote. Verified
+live: a token written to `README.md` and to an unignored `.env.local` was blocked, and so was a
+Grep on `.env`. `KICKSTART_SECRET_GUARD=off` disables it, `KICKSTART_GUARD_LOG=<path>` logs
+blocks without the values ([ADR 0013](docs/adr/0013-ship-a-secret-guard-hook.md),
+[ADR 0015](docs/adr/0015-secret-guard-v2.md)).
 
 ## Optional: book-derived engineering rules
 

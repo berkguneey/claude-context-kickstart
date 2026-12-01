@@ -59,5 +59,41 @@ class AdrIndex(unittest.TestCase):
         self.assertEqual([e for e in mod.errors if "ADR index" in e], [])
 
 
+class Hygiene(unittest.TestCase):
+    """The secret scan covers code files, not only documents."""
+
+    def scan(self, name: str, text: str) -> list[str]:
+        mod = load()
+        root = Path(tempfile.mkdtemp(prefix="validate-hyg-")).resolve()
+        target = root / name
+        target.write_text(text)
+        mod.ROOT = root
+        mod.FILES = [target]
+        mod.errors.clear()
+        mod.check_hygiene()
+        return list(mod.errors)
+
+    def test_secret_in_a_python_file_is_flagged(self):
+        token = "gh" + "p_" + "a1B2c3D4" * 5
+        self.assertEqual(len(self.scan("tool.py", f'TOKEN = "{token}"\n')), 1)
+
+    def test_secret_in_a_shell_script_is_flagged(self):
+        token = "gl" + "pat-" + "A1b2C3d4E5f6G7h8I9j0"
+        self.assertEqual(len(self.scan("deploy.sh", f"export T={token}\n")), 1)
+
+    def test_clean_code_passes(self):
+        self.assertEqual(self.scan("tool.py", "print('hello')\n"), [])
+
+    def test_binary_file_is_skipped(self):
+        mod = load()
+        root = Path(tempfile.mkdtemp(prefix="validate-hyg-")).resolve()
+        target = root / "x.png"
+        target.write_bytes(b"\x89PNG\xff\xfe")
+        mod.ROOT, mod.FILES = root, [target]
+        mod.errors.clear()
+        mod.check_hygiene()
+        self.assertEqual(mod.errors, [])
+
+
 if __name__ == "__main__":
     unittest.main()

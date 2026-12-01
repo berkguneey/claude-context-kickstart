@@ -1,35 +1,46 @@
 #!/usr/bin/env python3
 """PreToolUse guard: keep secrets out of tracked files, commits and the model's context.
 
-Claude Code runs this before Write, Edit, MultiEdit, Read and Bash calls and passes the
-call as JSON on stdin. Exit code 2 blocks the call and shows stderr to Claude; any other
-exit code lets it through.
+Claude Code runs this before Write, Edit, MultiEdit, NotebookEdit, Read, Grep and Bash calls and
+passes the call as JSON on stdin. Exit code 2 blocks the call and shows stderr to Claude; any
+other exit code lets it through. Scope and reasons: ADR 0013 and ADR 0015.
 
 What it blocks
   - Writing text that looks like a secret into a file that git does not ignore.
-  - Reading secret files (.env, private keys, credential files). Names only, never values.
+  - Reading secret files (.env, private keys, key stores, credential files), and reading config
+    files (application*.yml, settings.xml, shell rc files) that hold a secret. Names only.
+  - Grep that names a secret file. Commands that name one, unless the command cannot read it.
+  - Printing named secret variables (`printenv TOKEN`, `echo $API_TOKEN`) or the whole environment.
   - git add of secret files, and git commit of staged or modified content that holds a secret.
   - Passing a secret on a command line, where it lands in the transcript and shell history.
 
 Design limits, on purpose
   - Only high-confidence patterns are blocked, so a block means something. A public
     Supabase anon key is allowed; a service_role key is not.
-  - Local only: no network, no writes. It runs `git check-ignore`, `git status` and
-    `git diff`, nothing else.
-  - Fail open: unparseable input or an internal error never blocks work.
-  - It is a seat belt, not a vault. Grep, Glob and other tools can still reach files, and
-    a secret split across calls is not seen. Secret scanning on the remote is still needed.
-  - Set KICKSTART_SECRET_GUARD=off to switch it off for a session.
+  - Local only: no network, no writes except an optional audit log and a per-session marker.
+    It runs `git check-ignore`, `git status`, `git diff` and `git add --dry-run`, never
+    anything the command or a repository config names (fsmonitor is pinned off).
+  - Fail open: unparseable input or an internal error never blocks work, but it is announced
+    once per session so the user knows the call was not checked.
+  - It is a seat belt, not a vault. A shell can read a file in ways no simple parser predicts,
+    a secret split across calls is not seen, and Glob lists names only. Secret scanning on the
+    remote is still needed.
+  - KICKSTART_SECRET_GUARD=off switches it off. KICKSTART_GUARD_LOG=<path> appends one JSON line
+    per block or error (time, tool, rule, file name, decision; never the value or the command).
 """
 from __future__ import annotations
 
 import base64
+import fnmatch
+import hashlib
 import json
 import os
 import re
 import shlex
 import subprocess
 import sys
+import tempfile
+from datetime import datetime, timezone
 
 if os.environ.get("KICKSTART_SECRET_GUARD", "").lower() in ("off", "0", "false", "no"):
     sys.exit(0)
@@ -38,10 +49,22 @@ if os.environ.get("KICKSTART_SECRET_GUARD", "").lower() in ("off", "0", "false",
 # What a secret looks like (high confidence only)
 # --------------------------------------------------------------------------
 
+# Token formats. Sources for the vendor prefixes, checked 2026-12-01:
+#  - GitLab `glpat-`: GitLab docs, "Token overview" (the prefix is configurable on self-managed
+#    instances, so a custom prefix is not seen).
+#  - npm `npm_`: GitHub blog, "Announcing npm's new access token format" (2021); the length is not
+#    stated there, so the match is deliberately loose.
+#  - Atlassian `ATATT3`: secondary sources only (secret-scanner documentation); Atlassian publishes
+#    no format specification and one source shows a variant, so only this prefix is matched.
+#  - Azure `AccountKey=`: Microsoft Learn, "Configure Azure Storage connection strings".
+#  - Bitbucket `BBDC-` was NOT found in any vendor documentation, so it is not matched.
 PATTERNS = [
     ("private key", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY")),
     ("AWS access key id", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
     ("GitHub token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}\b|\bgithub_pat_[A-Za-z0-9_]{50,}\b")),
+    ("GitLab token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}")),
+    ("npm token", re.compile(r"\bnpm_[A-Za-z0-9]{30,}\b")),
+    ("Atlassian API token", re.compile(r"\bATATT3[A-Za-z0-9_=-]{30,}")),
     ("Slack token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}")),
     ("Stripe live key", re.compile(r"\b(?:sk|rk)_live_[A-Za-z0-9]{16,}")),
     ("Stripe webhook secret", re.compile(r"\bwhsec_[A-Za-z0-9]{20,}")),
@@ -50,27 +73,63 @@ PATTERNS = [
     ("Supabase secret key", re.compile(r"\bsb_secret_[A-Za-z0-9_-]{16,}")),
 ]
 JWT = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.(eyJ[A-Za-z0-9_-]{8,})\.[A-Za-z0-9_-]{8,}")
-DB_URL = re.compile(r"\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqps?)://[^\s:@/]+:([^\s@/'\"]{6,})@")
+# scheme://user:password@host for databases, brokers, directories and plain http(s); `jdbc:` is optional.
+URL_CRED = re.compile(r"\b(?:jdbc:)?(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|https?|ldaps?|ftps?|sftp)"
+                      r"://[^\s:@/]+:([^\s@/'\"]{6,})@")
+ORACLE_JDBC = re.compile(r"\bjdbc:oracle:thin:[^\s/@:'\"]+/([^\s@'\"]{4,})@")
+CONN_STRING_PASSWORD = re.compile(r"(?i);\s*(?:password|pwd)\s*=\s*([^;\s'\"]{4,})")
+BEARER = re.compile(r"(?i)authorization:\s*bearer\s+([A-Za-z0-9._~+/=-]{20,})")
+CURL_USER = re.compile(r"(?:\s-u|\s--user)[\s=]+['\"]?[^\s:'\"]+:([^\s'\"$]{3,})")
+AZURE_KEY = re.compile(r"AccountKey=([A-Za-z0-9+/]{40,}={0,2})")
+AZURITE_KEY = ("Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==")  # public emulator key
+# A name that suggests a secret. `auth` alone is not enough ($AUTHOR); it needs a secret-like partner.
+SECRET_NAME = re.compile(r"(?i)token|secret|passw(?:or)?d|passwd|pwd|api[_-]?key|apikey|private[_-]?key|credential|auth[_-]?(?:key|token|secret|header)")
+KV_LINE = re.compile(r"^\s*([A-Za-z0-9_.\[\]-]+)\s*[:=]\s*(.+?)\s*$")
+XML_SECRET = re.compile(r"(?i)<(?:password|passphrase|secret|token)>\s*([^<\s][^<]*?)\s*</")
+SHELL_EXPORT = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.+?)\s*$")
+CONFIG_EXT = (".properties", ".yml", ".yaml", ".toml", ".ini", ".cfg", ".conf", ".env")
 # Whole-token placeholder shapes only. A substring test ("contains password") would let a real
 # password such as "MyPassword123x" through.
 PLACEHOLDER = re.compile(
-    r"(?i)^(?:\[[^\]]*\]|<[^>]*>|\$\{[^}]*\}|\{\{[^}]*\}\}|\$[A-Z_]+|\*+|x{3,}|\.{3,}"
-    r"|(?:your|my)[-_ ]?(?:db[-_ ]?)?(?:password|passwd|pass)|password|passwd|changeme|change[-_]me|placeholder)$")
+    r"(?i)^(?:\[[^\]]*\]|<[^>]*>|\$\{[^}]*\}|\{\{[^}]*\}\}|\$[A-Z_]+|%[A-Za-z_]+%|\*+|x{3,}|\.{3,}|ENC\(.*\)"
+    r"|(?:your|my)[-_ ]?(?:db[-_ ]?)?(?:password|passwd|pass)|password|passwd|secret|changeme|change[-_]me|placeholder"
+    r"|null|none|true|false|required)$")
+# An ALL_CAPS name is a reference to an environment variable, not a value. Case-sensitive on purpose
+# (the placeholder pattern above is case-insensitive and would swallow every short password).
+ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]{3,}$")
 
 SECRET_FILE = re.compile(
-    r"(?i)(?:^\.env(?:\..+)?$|\.pem$|\.key$|\.p12$|\.pfx$|^id_(?:rsa|dsa|ecdsa|ed25519)$|"
-    r"^credentials(?:\..+)?\.json$|^service[-_]account.*\.json$|^\.netrc$|^\.npmrc$)"
+    r"(?i)(?:^\.env(?:\..+)?$|\.pem$|\.key$|\.p12$|\.pfx$|\.jks$|\.keystore$|\.p8$|\.ovpn$|^id_(?:rsa|dsa|ecdsa|ed25519)$|"
+    r"^credentials(?:\..+)?\.json$|^service[-_]account.*\.json$|^\.netrc$|^\.npmrc$|^\.pgpass$)"
 )
 SAFE_ENV = re.compile(r"(?i)\.(?:example|sample|template|dist)$")
+# Config files that are read freely unless they hold a secret (the hook looks inside).
+CONFIG_FILE = re.compile(r"(?i)^(?:application[-\w.]*\.(?:ya?ml|properties)|settings[-\w.]*\.xml|\.zshrc|\.bashrc|\.profile|\.bash_profile|\.zprofile)$")
+MAX_SCAN_BYTES = 1_000_000
+# Commands that mention a file without being able to show its content. Anything else that names
+# a secret file is blocked: a denylist of readers misses every command nobody thought of.
+NON_READING = {"ls", "stat", "test", "[", "[[", "touch", "chmod", "chown", "chgrp", "rm", "mv", "mkdir", "rmdir",
+               "echo", "printf", "file", "basename", "dirname", "realpath", "readlink", "which", "true", "false",
+               "docker", "docker-compose", "podman", "dotenv", "direnv"}
+WRAPPERS = {"env", "sudo", "doas", "nice", "command", "time", "exec", "nohup", "xargs", "stdbuf", "timeout", "builtin", "ionice"}
 READERS = {"cat", "less", "more", "head", "tail", "bat", "nl", "tac", "grep", "egrep", "rg", "sed",
            "awk", "strings", "xxd", "od", "hexdump", "base64", "source", ".", "cp", "scp", "curl"}
+INTERPRETERS = {"python", "python3", "node", "ruby", "perl", "sh", "bash", "zsh", "eval", "php"}
+GIT_READ_SUBS = {"diff", "show", "log", "blame", "grep", "cat-file", "stash", "archive", "format-patch", "annotate", "whatchanged"}
 
 
 def mask(text: str) -> str:
     return text[:4] + "..." if len(text) > 8 else "..."
 
 
-def find_secrets(text: str) -> list[str]:
+def is_placeholder(value: str) -> bool:
+    v = value.strip().strip("'\"")
+    return not v or bool(PLACEHOLDER.match(v)) or bool(ENV_NAME.match(v)) or v.startswith(("$", "${", "<", "{{", "%"))
+
+
+def find_secrets(text: str, path: str = "", command: bool = False) -> list[str]:
+    """Rule labels that match `text`. `path` enables the config-file rules, `command` the
+    command-line rules. Labels only: the matched value is never returned or logged."""
     found = []
     for label, pat in PATTERNS:
         if pat.search(text):
@@ -83,15 +142,54 @@ def find_secrets(text: str) -> list[str]:
             continue
         if role == "service_role":
             found.append("Supabase service_role key (bypasses row level security)")
-    for m in DB_URL.finditer(text):
-        if not PLACEHOLDER.match(m.group(1)):
-            found.append("database URL with a password")
+    if any(not is_placeholder(m.group(1)) for m in URL_CRED.finditer(text)):
+        found.append("URL with a password")
+    if any(not is_placeholder(m.group(1)) for m in ORACLE_JDBC.finditer(text)):
+        found.append("Oracle JDBC credentials")
+    if any(not is_placeholder(m.group(1)) for m in CONN_STRING_PASSWORD.finditer(text)):
+        found.append("password in a connection string")
+    if any(not is_placeholder(m.group(1)) for m in BEARER.finditer(text)):
+        found.append("bearer token")
+    if any(m.group(1) != AZURITE_KEY for m in AZURE_KEY.finditer(text)):
+        found.append("Azure storage account key")
+    if command and any(not is_placeholder(m.group(1)) for m in CURL_USER.finditer(text)):
+        found.append("curl -u password")
+    base = os.path.basename(path.replace("\\", "/")).lower()
+    if base.endswith(CONFIG_EXT) or CONFIG_FILE.match(os.path.basename(path)):
+        for line in text.splitlines():
+            m = KV_LINE.match(line)
+            if m and SECRET_NAME.search(m.group(1)) and not is_placeholder(m.group(2)):
+                found.append("secret value in a config file")
+                break
+    if base.endswith(".xml") and any(not is_placeholder(m.group(1)) for m in XML_SECRET.finditer(text)):
+        found.append("secret value in an XML file")
+    if base in (".zshrc", ".bashrc", ".profile", ".bash_profile", ".zprofile"):
+        for line in text.splitlines():
+            m = SHELL_EXPORT.match(line)
+            if m and SECRET_NAME.search(m.group(1)) and not is_placeholder(m.group(2)):
+                found.append("exported secret in a shell profile")
+                break
     return sorted(set(found))
+
+
+def secret_line(text: str, path: str) -> tuple[str, int] | None:
+    """First (rule label, 1-based line) in a config file, for a message that never shows the value."""
+    for number, line in enumerate(text.splitlines(), 1):
+        labels = find_secrets(line, path)
+        if labels:
+            return labels[0], number
+    return None
 
 
 def is_secret_file(path: str) -> bool:
     base = os.path.basename(path.replace("\\", "/"))
     return bool(SECRET_FILE.search(base)) and not SAFE_ENV.search(base)
+
+
+def glob_names_secret_file(pattern: str) -> bool:
+    """A glob such as `**/.env*` or `*.pem` names secret files; a bare `*` or `*.py` does not."""
+    base = pattern.replace("\\", "/").split("/")[-1]
+    return is_secret_file(base.replace("*", "").replace("?", "")) or is_secret_file(base)
 
 
 # --------------------------------------------------------------------------
@@ -109,24 +207,72 @@ def git(cwd: str, *args: str) -> subprocess.CompletedProcess | None:
         return None
 
 
-def in_repo(cwd: str) -> bool:
-    r = git(cwd, "rev-parse", "--is-inside-work-tree")
-    return bool(r and r.returncode == 0 and r.stdout.strip() == "true")
-
-
-def ignored(path: str) -> bool:
+def nearest_dir(path: str) -> str:
     d = os.path.dirname(path) or "."
     while d and not os.path.isdir(d):
-        d = os.path.dirname(d)
-    r = git(d or ".", "check-ignore", "-q", "--", path)
-    return bool(r and r.returncode == 0)
+        parent = os.path.dirname(d)
+        if parent == d:
+            break
+        d = parent
+    return d or "."
+
+
+def repo_state(path: str) -> bool | None:
+    """True: inside a git work tree. False: provably not. None: could not tell."""
+    r = git(nearest_dir(path), "rev-parse", "--is-inside-work-tree")
+    if r is None:
+        return None
+    return r.returncode == 0 and r.stdout.strip() == "true"
+
+
+def ignored(path: str) -> bool | None:
+    """True: git ignores it. False: it does not. None: could not tell."""
+    r = git(nearest_dir(path), "check-ignore", "-q", "--", path)
+    if r is None or r.returncode not in (0, 1):
+        return None
+    return r.returncode == 0
+
+
+# --------------------------------------------------------------------------
+# Audit log and fail-open notice
+# --------------------------------------------------------------------------
+
+CURRENT = {"tool": "", "session": ""}
+
+
+def audit(rule: str, target: str, decision: str) -> None:
+    path = os.environ.get("KICKSTART_GUARD_LOG")
+    if not path:
+        return
+    try:  # a log problem must never change the decision
+        row = {"ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "tool": CURRENT["tool"],
+               "rule": rule, "file": os.path.basename(str(target)) if target else "", "decision": decision}
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row) + "\n")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def notify_once(message: str) -> None:
+    """Fail open, but visibly: one systemMessage per session."""
+    audit("internal error", "", "not checked")
+    try:
+        key = hashlib.sha1((CURRENT["session"] or "unknown").encode()).hexdigest()[:16]
+        marker = os.path.join(tempfile.gettempdir(), f"kickstart-guard-{key}")
+        os.close(os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+    except FileExistsError:
+        return
+    except Exception:  # noqa: BLE001 - cannot track the session: say it every time rather than never
+        pass
+    print(json.dumps({"systemMessage": message}))
 
 
 # --------------------------------------------------------------------------
 # Rules
 # --------------------------------------------------------------------------
 
-def block(msg: str) -> None:
+def block(rule: str, msg: str, target: str = "") -> None:
+    audit(rule, target, "blocked")
     sys.stderr.write("Secret guard (kickstart): " + msg + "\n"
                      "Never put secrets in tracked files, commits, chat or commands. Real values belong in an ignored "
                      "file such as .env.local (check that .gitignore lists it) or in the host's environment settings; "
@@ -153,28 +299,62 @@ def strings_of(value, key: str = "", depth: int = 0) -> list[str]:
 
 
 def check_write(inp: dict, cwd: str) -> None:
-    path = inp.get("file_path", "")
+    path = inp.get("file_path") or inp.get("notebook_path") or ""
     # Scan every string value (content, new_string, edits[], notebook new_source, ...) so that a
     # change to a tool's input schema cannot silently disable the guard. Paths and the text being
     # removed are skipped: deleting a secret must stay possible.
-    labels = find_secrets("\n".join(strings_of(inp)))
+    labels = find_secrets("\n".join(strings_of(inp)), path)
     if not labels:
         return
-    local_secrets_file = is_secret_file(path)
-    if local_secrets_file and (not in_repo(os.path.dirname(path) or cwd) or ignored(path)):
-        return  # a local, git-ignored secrets file is where the value belongs
-    block(f"this content looks like a secret ({', '.join(labels)}) and {os.path.basename(path) or 'the file'} "
-          "is not a git-ignored secrets file.")
+    if is_secret_file(path):
+        state = repo_state(path)
+        if state is False:
+            return  # not in any repository: a local secrets file is where the value belongs
+        if state and ignored(path):
+            return  # git ignores it
+        # Inside a repository that does not ignore it, or the check could not be made: fail closed.
+    block(labels[0], f"this content looks like a secret ({', '.join(labels)}) and {os.path.basename(path) or 'the file'} "
+          "is not a git-ignored secrets file.", path)
 
 
-def check_read(inp: dict) -> None:
+def allow_listed(path: str, cwd: str) -> bool:
+    """`.kickstart/secret-allow` lists files (one per line) whose fake secrets are fine to read."""
+    try:
+        listing = os.path.join(cwd, ".kickstart", "secret-allow")
+        if not os.path.isfile(listing):
+            return False
+        target = os.path.realpath(path if os.path.isabs(path) else os.path.join(cwd, path))
+        for line in open(listing, encoding="utf-8").read().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                if os.path.realpath(line if os.path.isabs(line) else os.path.join(cwd, line)) == target:
+                    return True
+                if os.path.realpath(os.path.join(os.path.dirname(target), line)) == target:
+                    return True
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
+
+def check_read(inp: dict, cwd: str) -> None:
     path = inp.get("file_path", "")
     if is_secret_file(path):
-        block(f"{os.path.basename(path)} holds secrets and is not read. Ask for the variable NAMES, never the values, "
-              "or read .env.example.")
+        block("secret file", f"{os.path.basename(path)} holds secrets and is not read. Ask for the variable NAMES, never the "
+              "values, or read .env.example.", path)
+    if CONFIG_FILE.match(os.path.basename(path)) and not allow_listed(path, cwd):
+        full = path if os.path.isabs(path) else os.path.join(cwd, path)
+        if os.path.isfile(full) and os.path.getsize(full) <= MAX_SCAN_BYTES:
+            hit = secret_line(open(full, encoding="utf-8", errors="replace").read(), full)
+            if hit:
+                block(hit[0], f"{os.path.basename(path)} holds a secret ({hit[0]}, line {hit[1]}) and is not read. "
+                      "Ask for the setting NAMES, or list the file in .kickstart/secret-allow if it is a fake fixture.", path)
 
 
-INTERPRETERS = {"python", "python3", "node", "ruby", "perl", "sh", "bash", "zsh", "eval", "php"}
+def check_grep(inp: dict) -> None:
+    path, glob = str(inp.get("path") or ""), str(inp.get("glob") or "")
+    if is_secret_file(path) or (glob and glob_names_secret_file(glob)):
+        block("secret file", "Grep on a secret file would show its values. Search the variable NAMES in .env.example, "
+              "or a source folder instead.", path or glob)
 
 
 def command_parts(command: str, depth: int = 0) -> list[str]:
@@ -199,42 +379,54 @@ def split_commands(command: str) -> list[list[str]]:
 
 
 def secret_file_tokens(words: list[str]) -> list[str]:
-    """Words, and the pieces inside quotes or parentheses, that name a secret file."""
+    """Words, and the pieces inside quotes, parentheses or `rev:path`, that name a secret file."""
     pieces = []
     for w in words:
-        pieces += [p for p in re.split(r"[\s'\"(),=<>]+", w) if p]
+        pieces += [p for p in re.split(r"[\s'\"(),=<>:]+", w) if p]
     return [p for p in pieces if is_secret_file(p)]
 
 
-def check_bash(inp: dict, cwd: str) -> None:
-    command = inp.get("command", "")
-    labels = find_secrets(command)
-    if labels:
-        block(f"the command line contains a secret ({', '.join(labels)}); it would land in the transcript and the shell history.")
-    # `< .env` reads the file whatever the command is.
-    for target in re.findall(r"(?<!<)<(?!<)\s*([^\s|;&<>]+)", command):
-        if is_secret_file(target.strip("'\"")):
-            block(f"{os.path.basename(target)} holds secrets and is not read. Ask for the variable NAMES, never the values.")
-    # Backstop for nesting the splitter cannot follow (for example $(a $(b)) ): a reader or an
-    # interpreter anywhere in the command, next to a secret file name anywhere in it.
-    raw_words = re.split(r"[\s'\"(),=<>;&|`$]+", command)
-    if any(os.path.basename(w) in READERS | INTERPRETERS for w in raw_words) and secret_file_tokens(raw_words):
-        block(f"{os.path.basename(secret_file_tokens(raw_words)[0])} holds secrets and is not read. "
-              "Ask for the variable NAMES, never the values.")
-    for words in split_commands(command):
-        if not words:
+def effective_command(words: list[str]) -> tuple[str, list[str]]:
+    """Skip VAR=value prefixes and wrapper commands (sudo, env, nice, ...) to find the real command."""
+    i = 0
+    while i < len(words):
+        w = words[i]
+        base = os.path.basename(w)
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", w) or w.startswith("-") or base in WRAPPERS:
+            i += 1
             continue
-        head = os.path.basename(words[0])
-        if head in ("env", "printenv") and len(words) == 1:
-            block("dumping the whole environment exposes every secret in it. Print one named, non-secret variable instead.")
-        if head in READERS or head in INTERPRETERS:
-            hits = secret_file_tokens(words[1:])
-            if hits:
-                block(f"{os.path.basename(hits[0])} holds secrets and is not read. Ask for the variable NAMES, never the values.")
-        if head == "git" and len(words) > 1:
-            check_git(words[1:], cwd)
+        return base, words[i:]
+    return "", []
 
 
+def name_is_secret(name: str) -> bool:
+    return bool(SECRET_NAME.search(name))
+
+
+def check_variables(words: list[str], raw_part: str) -> None:
+    """Named secret variables and whole-environment dumps (WP5.1)."""
+    head, rest = effective_command(words)
+    args = [a for a in rest[1:]]
+    names = [a for a in args if not a.startswith("-")]
+    if head == "printenv":
+        if not names or any(name_is_secret(n) for n in names):
+            block("environment dump", "printenv would show secret values. Print one named, non-secret variable instead.")
+    elif os.path.basename(words[0]) == "env" and all(a.startswith("-") or "=" in a for a in words[1:]):
+        block("environment dump", "dumping the whole environment exposes every secret in it. Print one named, non-secret variable instead.")
+    elif head in ("set", "export", "declare", "typeset", "compgen"):
+        dump = (head == "set" and not args) or (head == "export" and (not args or args == ["-p"])) \
+            or (head in ("declare", "typeset") and (all(a.startswith("-") for a in args) and any(a in ("-x", "-p", "-xp", "-px") for a in args) or
+                                                    ("-p" in args and any(name_is_secret(n) for n in names))))
+        if dump:
+            block("environment dump", f"`{head}` would print variables, secrets included. Print one named, non-secret variable instead.")
+    elif head in ("echo", "printf", "print"):
+        for m in re.finditer(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)", raw_part):
+            if name_is_secret(m.group(1)):
+                block("named secret variable", f"printing ${m.group(1)} would put its value in the transcript.")
+
+
+GIT_ADD_FLAGS = {"-A", "--all", "-u", "--update", "-f", "--force", "-N", "--intent-to-add", "--no-all",
+                 "--ignore-removal", "--renormalize", "--sparse", "-v", "--verbose", "--"}
 GIT_VALUE_OPTS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix"}
 
 
@@ -249,57 +441,95 @@ def git_subcommand(args: list[str], cwd: str) -> tuple[str, list[str], str, list
     return (args[i] if i < len(args) else ""), args[i + 1:], cwd, args[:i]
 
 
+def repo_selecting(globals_: list[str]) -> list[str]:
+    """Only the global options that choose the repository: `-c`, `--exec-path` and `--config-env` can
+    make git run a program of the command's choosing, and this runs before the user approves."""
+    fwd, i = [], 0
+    while i < len(globals_):
+        name = globals_[i].partition("=")[0]
+        has_value = "=" in globals_[i]
+        if name in ("-C", "--git-dir", "--work-tree"):
+            fwd += [globals_[i]] if has_value else globals_[i:i + 2]
+        i += 1 if has_value or name not in GIT_VALUE_OPTS else 2
+    return fwd
+
+
 def check_git(args: list[str], cwd: str) -> None:
     cwd0 = cwd
     sub, rest, cwd, globals_ = git_subcommand(args, cwd)
     if not sub:  # cannot tell: fail closed on the two commands that matter
         sub = "add" if "add" in args else "commit" if "commit" in args else ""
         rest, globals_ = args, []
+    fwd = repo_selecting(globals_)
+    if sub in GIT_READ_SUBS and secret_file_tokens(rest):
+        block("secret file", f"git {sub} would show the content of a secret file. Ask for the variable NAMES, never the values.")
     if sub == "add":
         paths = [a for a in rest if not a.startswith("-")]
         force = any(a in ("-f", "--force") for a in rest)
         for p in paths:
             if is_secret_file(p) and (force or not ignored(os.path.join(cwd, p))):
-                block(f"{p} is a secret file and would be staged. Add it to .gitignore instead.")
-        # Ask git what this exact command would stage, so every pathspec form is covered.
+                block("secret file", f"{p} is a secret file and would be staged. Add it to .gitignore instead.", p)
+        if any(g == "-c" or g.startswith(("--exec-path", "--config-env", "--super-prefix")) for g in globals_):
+            block("unsafe git option", "`git add` with -c, --exec-path or --config-env cannot be checked safely. Set the option in "
+                  "your git config instead, or add the files without it.")
+        flags = [a for a in rest if not a.startswith("-") or a in GIT_ADD_FLAGS]
         if not any(a in ("-i", "--interactive", "-p", "--patch", "-e", "--edit") for a in rest):
-            # Forward only the options that choose the repository. `-c`, `--exec-path` and
-            # `--config-env` can make git run a program of the command's choosing, and this
-            # check runs before the user has approved the command, so they fail closed.
-            if any(g == "-c" or g.startswith(("--exec-path", "--config-env", "--super-prefix")) for g in globals_):
-                block("`git add` with -c, --exec-path or --config-env cannot be checked safely. Set the option in "
-                      "your git config instead, or add the files without it.")
-            fwd, i = [], 0
-            while i < len(globals_):
-                name = globals_[i].partition("=")[0]
-                has_value = "=" in globals_[i]
-                if name in ("-C", "--git-dir", "--work-tree"):
-                    fwd += [globals_[i]] if has_value else globals_[i:i + 2]
-                i += 1 if has_value or name not in GIT_VALUE_OPTS else 2
-            # Unquoted names so that unusual file names are not hidden behind C-style escapes.
-            r = git(cwd0, "-c", "core.quotePath=false", *fwd, "add", "--dry-run", *rest)
+            # Ask git what this exact command would stage; unquoted names so that unusual file names
+            # are not hidden behind C-style escapes.
+            r = git(cwd0, "-c", "core.quotePath=false", *fwd, "add", "--dry-run", *flags)
             if r and r.returncode == 0:
                 staged = [re.sub(r"^(?:add|remove) '(.*)'$", r"\1", ln) for ln in r.stdout.splitlines()]
                 risky = [p for p in staged if is_secret_file(p)]
                 if risky:
-                    block(f"`git add` would stage secret files: {', '.join(risky[:5])}. Add them to .gitignore first.")
+                    block("secret file", f"`git add` would stage secret files: {', '.join(risky[:5])}. Add them to .gitignore first.")
     elif sub == "commit":
         views = [["diff", "--cached", "-U0", "--no-ext-diff", "--no-textconv"]]
         if any(a in ("-a", "--all") or (a.startswith("-") and not a.startswith("--") and "a" in a[1:]) for a in rest):
             views.append(["diff", "-U0", "--no-ext-diff", "--no-textconv"])
         for view in views:
-            r = git(cwd, *view)
+            r = git(cwd0, *fwd, *view)
             if r and r.returncode == 0:
                 added = "\n".join(ln[1:] for ln in r.stdout.splitlines() if ln.startswith("+") and not ln.startswith("+++"))
                 labels = find_secrets(added)
                 if labels:
-                    block(f"the commit would add something that looks like a secret ({', '.join(labels)}). Remove it, rotate the "
+                    block(labels[0], f"the commit would add something that looks like a secret ({', '.join(labels)}). Remove it, rotate the "
                           "value if it was ever real, and commit again.")
-        r = git(cwd, "diff", "--cached", "--name-only")
+        r = git(cwd0, *fwd, "diff", "--cached", "--name-only")
         if r and r.returncode == 0:
             staged = [n for n in r.stdout.splitlines() if is_secret_file(n)]
             if staged:
-                block(f"the commit would add secret files: {', '.join(staged[:5])}.")
+                block("secret file", f"the commit would add secret files: {', '.join(staged[:5])}.")
+
+
+def check_bash(inp: dict, cwd: str) -> None:
+    command = inp.get("command", "")
+    labels = find_secrets(command, command=True)
+    if labels:
+        block(labels[0], f"the command line contains a secret ({', '.join(labels)}); it would land in the transcript and the shell history.")
+    # `< .env` reads the file whatever the command is.
+    for target in re.findall(r"(?<!<)<(?!<)\s*([^\s|;&<>]+)", command):
+        if is_secret_file(target.strip("'\"")):
+            block("secret file", f"{os.path.basename(target)} holds secrets and is not read. Ask for the variable NAMES, never the values.")
+    # Backstop for nesting the splitter cannot follow (for example $(a $(b)) ): a reader or an
+    # interpreter anywhere in the command, next to a secret file name anywhere in it.
+    raw_words = re.split(r"[\s'\"(),=<>;&|`$:]+", command)
+    if any(os.path.basename(w) in READERS | INTERPRETERS for w in raw_words) and secret_file_tokens(raw_words):
+        block("secret file", f"{os.path.basename(secret_file_tokens(raw_words)[0])} holds secrets and is not read. "
+              "Ask for the variable NAMES, never the values.")
+    for part, words in zip(command_parts(command), split_commands(command)):
+        if not words:
+            continue
+        check_variables(words, part)
+        if any(os.path.basename(w) == "xargs" for w in words) and secret_file_tokens(words):
+            block("secret file", "xargs would feed a secret file to a command. Ask for the variable NAMES, never the values.")
+        head, rest = effective_command(words)
+        if head == "git" and len(rest) > 1:
+            check_git(rest[1:], cwd)
+        elif head and head not in NON_READING:
+            hits = secret_file_tokens(rest[1:] if rest else words[1:])
+            if hits:
+                block("secret file", f"{os.path.basename(hits[0])} holds secrets and `{head}` is not allowed to touch it. Ask for "
+                      "the variable NAMES, never the values (set KICKSTART_SECRET_GUARD=off for a command that is safe).")
 
 
 def main() -> None:
@@ -308,19 +538,23 @@ def main() -> None:
         tool = data.get("tool_name", "")
         inp = data.get("tool_input", {}) or {}
         cwd = data.get("cwd") or os.getcwd()
-    except Exception:  # noqa: BLE001 - never block on input we cannot read
+        CURRENT["tool"], CURRENT["session"] = tool, str(data.get("session_id") or "")
+    except Exception:  # noqa: BLE001 - never block on input we cannot read, but say so
+        notify_once("secret guard error: this call was not checked (unreadable hook input)")
         return
     try:
         if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
             check_write(inp, cwd)
         elif tool == "Read":
-            check_read(inp)
+            check_read(inp, cwd)
+        elif tool == "Grep":
+            check_grep(inp)
         elif tool == "Bash":
             check_bash(inp, cwd)
     except SystemExit:
         raise
-    except Exception:  # noqa: BLE001 - fail open
-        return
+    except Exception:  # noqa: BLE001 - fail open, visibly
+        notify_once("secret guard error: this call was not checked (internal error)")
 
 
 if __name__ == "__main__":

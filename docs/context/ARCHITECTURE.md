@@ -101,6 +101,9 @@ flowchart LR
 | 0010 | Draft-first interviews with default domain research | proposed |
 | 0011 | Documents in English, conversation in the user's language | accepted |
 | 0012 | One reply per phase; drafts until no open question remains | proposed |
+| 0013 | Ship a secret-guard hook | proposed |
+| 0014 | A free-tier MVP path | proposed |
+| 0015 | Secret guard v2 | proposed |
 
 ## Open Questions
 

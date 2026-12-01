@@ -382,14 +382,18 @@ SECRET_PATTERNS = [
     (re.compile(r"sk-[A-Za-z0-9_-]{30,}"), "API key"),
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "private key"),
     (re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}"), "Slack token"),
+    (re.compile(r"glpat-[A-Za-z0-9_-]{20,}"), "GitLab token"),
+    (re.compile(r"\bnpm_[A-Za-z0-9]{30,}\b"), "npm token"),
 ]
-TEXT_SUFFIXES = {".md", ".json", ".yml", ".yaml", ".txt", ".toml", ""}
+BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".pdf", ".zip", ".gz", ".bundle", ".woff", ".woff2"}
 
 
 def check_hygiene() -> None:
     me = Path(__file__).resolve()
     for p in FILES:
-        if p.resolve() == me or p.suffix not in TEXT_SUFFIXES and p.name != "validate":
+        # Every file is scanned, code included (a secret in a .py or .sh is the usual leak); binary
+        # files are skipped when they do not decode as UTF-8 below.
+        if p.resolve() == me or p.suffix in BINARY_SUFFIXES:
             continue
         try:
             text = read(p)

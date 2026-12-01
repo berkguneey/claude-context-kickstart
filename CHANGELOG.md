@@ -49,6 +49,15 @@ First version. I am still testing it locally, so nothing here is called stable.
 - `scripts/e2e/`: run a headless kickoff against an empty folder and score it
   (`scorecard.py`: English, budgets, statuses, derived count, dossiers, receipts, tag, searches,
   pages read, number of replies).
+- Secret guard v2 (ADR 0015): Grep on secret files, named variables (`printenv TOKEN`,
+  `echo $API_TOKEN`), more secret files (key stores, `.pgpass`, `.ovpn`), content-aware reads of
+  `application*.yml`, `settings.xml` and shell rc files (message names rule and line, never the
+  value; `.kickstart/secret-allow` for fixtures), more patterns (key/value, JDBC, bearer, `curl -u`,
+  GitLab, npm, Atlassian, Azure), an allowlist model for commands that name a secret file, wrappers
+  (`sudo`, `env`, `xargs`) and `git show/diff/log` covered, `git -C` honoured for `commit`, a write
+  into a missing directory checked against its parent, one visible notice per session when the guard
+  fails, and `KICKSTART_GUARD_LOG` for an audit trail. 137 test cases.
+- `scripts/validate` scans code files for secrets, not only documents.
 - `scripts/bench/`: a pinned three-repository corpus (single-module Spring Boot, eight-service
   Spring, Flask), hand-written ground truth and `score_inventory.py` for precision and recall
   per category. The tests run with `python3 -m unittest discover -s scripts -p "test_*.py"`.
