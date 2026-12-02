@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.2] - 2026-12-02
+
+### Fixed
+
+- Prevent user-global files (such as `~/.claude/CLAUDE.md`) from leaking into project context documents (`references/interview-rules.md`, `skills/constraints/SKILL.md`).
+- Require the skill tag on line 1 with no lead-in text before it, including across `kickoff` phase transitions (`references/presence.md`, `skills/claude-md/SKILL.md`).
+- Require `kickoff` to print the chosen stack pack visibly in the first draft message before handing off to `discover` (`skills/kickoff/SKILL.md`).
+
 ## [0.2.1] - 2026-12-02
 
 ### Added

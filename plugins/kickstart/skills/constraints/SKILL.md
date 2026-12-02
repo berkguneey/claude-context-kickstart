@@ -74,7 +74,8 @@ Protocol: `${CLAUDE_PLUGIN_ROOT}/references/review-and-write.md`.
 1. **Draft** from the product brief, the repository (CI files, Dockerfiles, IaC),
    the domain brief and the stack pack's constraint add-ons: the constraints that
    usually apply to this kind of system, as proposals tagged with their origin
-   (`(inferred: ...)`, `(researched: ...)`, `(default)`). Compliance and regulation items are topics to check, not legal
+   (`(inferred: ...)`, `(researched: ...)`, `(default)`). Never pull rules from
+   user-global files (such as `~/.claude/CLAUDE.md`) into project constraints. Compliance and regulation items are topics to check, not legal
    advice; put them in a short section that points at the dossier.
 2. **Review and write, in one message** (decisions first): at most two questions, only
    for what nobody else can know and no default can cover: the deployment target when

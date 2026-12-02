@@ -55,7 +55,10 @@ Never pressure for an answer and never fill the gap yourself.
 
 A proposal is allowed and encouraged, with its origin visible:
 
-- `(inferred: <path>)`: derived from the repository.
+- `(inferred: <path>)`: derived from a file inside the current repository.
+  Never copy or infer project rules from user-global configuration (such as
+  `~/.claude/CLAUDE.md` or other local projects); project documents belong to
+  the whole team.
 - `(researched: <url>)`: from the domain research.
 - `(default)`: a stack pack's recommended starting point.
 - `(background, unsourced)`: from general knowledge when research was not

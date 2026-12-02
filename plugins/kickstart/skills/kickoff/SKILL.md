@@ -125,8 +125,10 @@ Packs live in `${CLAUDE_PLUGIN_ROOT}/stacks/`. Read the directory; each pack's
    without a broker; `mobile-app` for iOS/Android/Flutter/React Native;
    `fullstack-mvp` for free-tier/BaaS MVPs; `frontend-web` for web SPA/SSR
    frontends talking to a separate API.
-3. **State the result in one line** with what matched, for example "Stack pack:
-   backend-rest-sql (you said REST API and PostgreSQL)". The user can correct it.
+3. **State the result visibly in one line** with what matched, for example
+   "Stack pack: backend-rest-sql (you said REST API and PostgreSQL)". Print
+   this line in the message that presents the research brief and first draft so
+   the user always sees which pack was chosen and can correct it.
 4. **Free-tier MVP signals**: the prompt or intake says MVP, startup, prototype, "free tier",
    "fast and cheap", or names Supabase, Vercel, Netlify, Cloudflare, Firebase, Neon, Convex, Upstash, Render
    or Railway. Say one line, for example "MVP signals (Supabase, Vercel): using the

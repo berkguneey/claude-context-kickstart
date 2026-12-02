@@ -14,9 +14,11 @@ drawn bold, so those two carry the look.
 `kickstart ▸ discover` **2/3 · Review draft**
 ```
 
-- **Tag**: `kickstart ▸ <skill>` as inline code (in backticks), at the start of
-  every message written under a skill. The message that ends your turn must carry it;
-  a one-line note between tool calls may leave it out.
+- **Tag**: `kickstart ▸ <skill>` as inline code (in backticks), as the **very
+  first characters on line 1** of every message written under a skill — never
+  put a greeting, transition or hand-off sentence before it (even when
+  `kickoff` transitions into the next phase). The message that ends your turn
+  must start with it; a one-line note between tool calls may leave it out.
 - **Progress**: in bold right after the tag when the total is known, as
   `n/N · Topic`. `kickoff` shows phases: **phase 2/4 · Constraints**. When the
   total is not known, show the topic only.

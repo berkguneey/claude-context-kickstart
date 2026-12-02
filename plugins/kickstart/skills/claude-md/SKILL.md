@@ -49,7 +49,7 @@ Model hint (suggest only, never switch): `${CLAUDE_PLUGIN_ROOT}/references/model
 
 ## Presence (binding)
 
-- Begin every message you write under this skill with the tag `kickstart ▸ claude-md` as inline code (in backticks), then the progress in bold when the total is known, for example **2/3 · Review draft**.
+- Begin every message you write under this skill with the tag `kickstart ▸ claude-md` as inline code (in backticks) on line 1 with no text before it, then the progress in bold when the total is known, for example **4/4 · Review draft**.
 - In pickers, put the progress in the header chip, 12 characters at most, for example `2/3 Review`.
 - Talk to the user in the language of their first message in the session; write every document in English (`${CLAUDE_PLUGIN_ROOT}/references/doc-conventions.md`, Language).
 - If you chose this skill from the user's prompt (they did not type its command, and `kickoff` did not start this phase), first ask one gate question: do you want me to audit or generate a lean CLAUDE.md? If they decline, drop the skill and answer their prompt normally.
