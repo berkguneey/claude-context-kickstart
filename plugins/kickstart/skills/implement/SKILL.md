@@ -71,6 +71,7 @@ Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
    (`${CLAUDE_PLUGIN_ROOT}/stacks/<stack>.md`), every ADR referenced by the
    spec or plan, and the applicable engineering references:
    `${CLAUDE_PLUGIN_ROOT}/references/code-and-design.md`,
+   `${CLAUDE_PLUGIN_ROOT}/references/security-checklist.md`,
    `${CLAUDE_PLUGIN_ROOT}/references/performance-basics.md`,
    `${CLAUDE_PLUGIN_ROOT}/references/concurrency-and-resilience.md` (when
    concurrency, shared state or outbound I/O apply), and
@@ -151,12 +152,14 @@ Work strictly inside the approved slice:
 
 ## Step 3: Compliance check and close out
 
-When the **final slice** of the plan passes, run one compliance audit against
-every `AC-n`, `docs/specs/NNN-slug.contract.md`, accepted ADRs and the stack
-pack's `Spec prompts` edge cases. Use a fresh read-only subagent when
-available; otherwise run an explicit self-audit pass and state that it was a
-self-audit. Fix any critical or contract-breaking finding through RED -> GREEN
-and re-run the fresh verification gate before closing out.
+When the **final slice** of the plan passes, run one compliance audit using
+`${CLAUDE_PLUGIN_ROOT}/references/review-checklist.md` (Critical / Important /
+Minor rubric against every `AC-n`, `docs/specs/NNN-slug.contract.md`, accepted
+ADRs, security, concurrency, performance and stack pack `Spec prompts`). Use a
+fresh read-only subagent when available; otherwise run an explicit self-audit
+pass and state that it was a self-audit. Fix every Critical and Important
+finding through RED -> GREEN and re-run the fresh verification gate before
+closing out; list Minor items for the user without expanding scope.
 
 Report concisely:
 
@@ -192,6 +195,8 @@ Report concisely:
 ## Additional resources
 
 - Secrets safety: `${CLAUDE_PLUGIN_ROOT}/references/secrets-safety.md`
+- Application security: `${CLAUDE_PLUGIN_ROOT}/references/security-checklist.md`
+- End-of-feature review rubric: `${CLAUDE_PLUGIN_ROOT}/references/review-checklist.md`
 - Code and design hygiene: `${CLAUDE_PLUGIN_ROOT}/references/code-and-design.md`
 - Concurrency and resilience: `${CLAUDE_PLUGIN_ROOT}/references/concurrency-and-resilience.md`
 - Performance basics: `${CLAUDE_PLUGIN_ROOT}/references/performance-basics.md`

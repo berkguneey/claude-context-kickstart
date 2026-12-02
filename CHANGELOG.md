@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.3] - 2026-12-02
+
+### Added
+
+- Two compact, on-demand engineering references (zero always-on token cost):
+  - `references/security-checklist.md` (server-side authZ/IDOR prevention, auth-before-body, constant-time comparisons, parameterized queries, mass-assignment/SSRF/path-traversal protection, CSRF, safe error responses, rate limits) wired into `architecture`, `spec` and `implement`.
+  - `references/review-checklist.md` (structured Critical / Important / Minor end-of-feature audit rubric covering AC tests, contract fidelity, ADR compliance, security, concurrency and performance) wired into `implement` Step 3.
+
 ## [0.2.2] - 2026-12-02
 
 ### Fixed

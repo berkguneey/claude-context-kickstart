@@ -352,7 +352,11 @@ polymorphic tables, DB constraints, indexes, lock-safe migrations),
 [performance-basics.md](plugins/kickstart/references/performance-basics.md) (N+1 prevention,
 pagination, streaming/batching, cache stampede rules),
 [code-and-design.md](plugins/kickstart/references/code-and-design.md) (domain boundaries,
-pragmatic design patterns, structured errors/logs), and
+pragmatic design patterns, structured errors/logs),
+[security-checklist.md](plugins/kickstart/references/security-checklist.md) (authZ/IDOR,
+injection/SSRF/CSRF, safe errors, rate limits),
+[review-checklist.md](plugins/kickstart/references/review-checklist.md) (Critical/Important/Minor
+end-of-feature audit rubric), and
 [secrets-safety.md](plugins/kickstart/references/secrets-safety.md):
 
 - `backend-rest-sql`: HTTP/REST services backed by a relational SQL database
@@ -570,7 +574,8 @@ plugins/kickstart/
   skills/<name>/SKILL.md + references/
   references/                        process rules + engineering guides (data-modeling,
                                      concurrency-and-resilience, performance-basics,
-                                     code-and-design, secrets-safety)
+                                     code-and-design, security-checklist,
+                                     review-checklist, secrets-safety)
   templates/                         document skeletons the skills fill in
   stacks/                            backend-rest-sql, event-driven, frontend-web,
                                      mobile-app, fullstack-mvp (+ internal base fallback)

@@ -71,7 +71,8 @@ Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
    modifies relational SQL tables, also read
    `${CLAUDE_PLUGIN_ROOT}/references/data-modeling.md` so the companion
    contract applies normalization, polymorphic-table, constraint and indexing
-   rules.
+   rules, and `${CLAUDE_PLUGIN_ROOT}/references/security-checklist.md` when the
+   feature exposes endpoints or handles auth/untrusted input.
 4. Check for overlapping specs by title and keywords. If one overlaps, ask
    whether this is a new spec or a patch to the existing one.
 

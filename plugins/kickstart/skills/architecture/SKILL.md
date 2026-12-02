@@ -64,6 +64,8 @@ Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
    `base`): its `Questions`, `ADR seeds` and `Architecture sections` drive the
    later steps. Also consult the applicable engineering references:
    `${CLAUDE_PLUGIN_ROOT}/references/data-modeling.md` (relational SQL stores),
+   `${CLAUDE_PLUGIN_ROOT}/references/security-checklist.md` (authZ, input/API
+   security),
    `${CLAUDE_PLUGIN_ROOT}/references/concurrency-and-resilience.md` (shared
    state, locks, pools, outbound I/O), and
    `${CLAUDE_PLUGIN_ROOT}/references/performance-basics.md` (latency, caching,
