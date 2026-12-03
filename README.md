@@ -90,7 +90,7 @@ flowchart TB
   subgraph delivery ["2 · Feature Delivery Loop"]
     direction LR
     sp["spec + contract<br/>SPEC.md & .contract.md"]:::build --> pl["plan<br/>vertical slices"]:::build
-    pl --> imp["implement<br/>RED→GREEN per slice"]:::accent
+    pl --> imp["implement<br/>test-first per slice"]:::accent
     imp --> sync["context-sync<br/>drift check"]:::guard
   end
 
@@ -616,8 +616,7 @@ Checked on Claude Code 2.1.332:
   `.contract.md` (117 lines: half-open `[starts_at, ends_at)` UTC windows, `CHECK` constraints
   with explicit `IS NOT NULL`, immutability triggers, RFC 9457) → 6-slice `plan` → `implement`
   Slice 1. During `implement`, it caught Python's `round()` banker's rounding trap, implemented
-  framework-free integer HALF_UP math in frozen dataclasses, ran genuine RED (8/8 fail) → GREEN
-  (8/8 pass on Python 3.12 + `ruff` clean), and refused to tick DB/endpoint tasks while the local
+  framework-free integer HALF_UP math in frozen dataclasses, ran test-first (✗ 8/8 fail → ✓ 8/8 pass on Python 3.12 + `ruff` clean), and refused to tick DB/endpoint tasks while the local
   Docker daemon was stopped.
 - **Live end-to-end run — `frontend-web` (React, TypeScript, Vite marketing panel behind a same-domain BFF, 6 turns / 5 replies, 0 slash commands, `v0.2.2`):**
   Scored **0 FAIL** on `scripts/e2e/scorecard.py` (6/6 line-1 tags, 16/16 derived open questions,

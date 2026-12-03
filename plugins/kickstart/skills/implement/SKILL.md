@@ -110,13 +110,13 @@ Wait for explicit approval before creating or editing any code file.
 
 Work strictly inside the approved slice:
 
-1. **Test first (RED -> GREEN)**: for every `AC-n` covered by the slice, write
-   or update the corresponding unit, integration or contract test before
+1. **Test first (✗ fail → ✓ pass)**: for every `AC-n` covered by the slice,
+   write or update the corresponding unit, integration or contract test before
    production code. In a greenfield repository on Slice 1 (walking skeleton),
    create the minimal project structure and test harness first, then write the
-   `AC-n` tests. Run the new test and **watch it fail for the expected missing
-   behaviour (RED)** before writing production code; a test never seen failing
-   proves nothing. Then write the minimal code that makes it pass (GREEN).
+   `AC-n` tests. Run the new test and **confirm it fails for the expected
+   missing behaviour** before writing production code; a test never seen
+   failing proves nothing. Then write the minimal code that makes it pass.
 2. **Enforce boundaries, contracts and transparency**:
    - Match the HTTP paths, status codes, error shapes, SQL constraints,
      indexes and concurrency rules in `docs/specs/NNN-slug.contract.md` when
@@ -158,8 +158,9 @@ Minor rubric against every `AC-n`, `docs/specs/NNN-slug.contract.md`, accepted
 ADRs, security, concurrency, performance and stack pack `Spec prompts`). Use a
 fresh read-only subagent when available; otherwise run an explicit self-audit
 pass and state that it was a self-audit. Fix every Critical and Important
-finding through RED -> GREEN and re-run the fresh verification gate before
-closing out; list Minor items for the user without expanding scope.
+finding with a failing test first, make it pass, and re-run the fresh
+verification gate before closing out; list Minor items for the user without
+expanding scope.
 
 Report concisely:
 
@@ -176,7 +177,7 @@ Report concisely:
 
 | Temptation | Required action |
 | :- | :- |
-| "The test is trivial; skip running RED first" | Run it first and confirm it fails for the missing behaviour. |
+| "The test is trivial; skip watching it fail first" | Run it first and confirm it fails for the missing behaviour. |
 | "I ran the suite before that tiny final edit" | Re-run fresh after the last edit before ticking `- [x]`. |
 | "One more quick patch should fix this failure" | After 2 failed attempts, stop and surface the root cause to the user. |
 | "This minor contract tweak is obvious, no need to mention" | Never deviate silently; list it under Deviations in Step 3. |
@@ -184,9 +185,9 @@ Report concisely:
 
 ## Done when
 
-- Every `AC-n` in the approved slice went RED -> GREEN and passed a fresh
-  verification run after the last edit (or has a stated blocker the user
-  acknowledged).
+- Every `AC-n` in the approved slice was verified test-first (fail → pass) and
+  passed a fresh verification run after the last edit (or has a stated blocker
+  the user acknowledged).
 - No accepted ADR, `ARCHITECTURE.md` boundary, `CONTRACT.md` constraint or
   secret-safety rule was silently violated, and all minor deviations are listed.
 - Plan checkboxes reflect verified work only, and nothing was committed or

@@ -8,11 +8,11 @@ self-audit pass and state that it was a self-audit.
 
 - **Critical**: security bug, data corruption, broken `AC-n`, contradicted
   accepted ADR, hardcoded secret, or failing/missing verification. **Must be
-  fixed via RED -> GREEN before closing out.**
+  fixed test-first (fail → pass) before closing out.**
 - **Important**: missing contract constraint, unhandled failure/edge case from
   the stack pack's `Spec prompts`, N+1 or unbounded query, missing timeout, or
-  unrecorded deviation from `plan.md`/`.contract.md`. **Must be fixed via
-  RED -> GREEN before closing out.**
+  unrecorded deviation from `plan.md`/`.contract.md`. **Must be fixed
+  test-first (fail → pass) before closing out.**
 - **Minor**: naming polish, small refactor or non-blocking test ergonomics.
   **Do not expand scope silently — list under Deferred minors for the user.**
 
@@ -44,5 +44,6 @@ Report findings in a compact table:
 | Severity | Area | Finding | File / Line | Action |
 | :- | :- | :- | :- | :- |
 
-After fixing every Critical and Important item (each with RED -> GREEN), re-run
-the fresh verification gate (build, tests, lint) and report the final counts.
+After fixing every Critical and Important item (each verified fail → pass),
+re-run the fresh verification gate (build, tests, lint) and report the final
+counts.

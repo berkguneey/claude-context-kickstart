@@ -53,7 +53,7 @@ First version. I am still testing it locally, so nothing here is called stable.
 
 - Plugin `kickstart` and marketplace `context-kickstart`.
 - Eleven skills: `kickoff`, `discover`, `constraints`, `architecture`, `adr`, `spec`, `plan`,
-  `implement` (RED -> GREEN vertical-slice execution, fresh verification gate, 2-attempt debugging stop, deviation tracking and end-of-feature compliance audit, ADR 0018), `claude-md`, `context-sync` and
+  `implement` (test-first vertical-slice execution with fail-before-pass proof, fresh verification gate, 2-attempt debugging stop, deviation tracking and end-of-feature compliance audit, ADR 0018), `claude-md`, `context-sync` and
   `mvp` (the free-tier MVP path, ADR 0014).
 - Stack packs: `generic`, `backend-rest-sql` (language-agnostic HTTP/REST + relational SQL),
   `java-spring-kafka`, `expo-supabase` and `nextjs-supabase-vercel`.

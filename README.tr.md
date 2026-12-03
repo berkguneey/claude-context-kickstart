@@ -103,7 +103,7 @@ Manifest ve kurulum akışı Claude Code 2.1.332 ile doğrulandı. `scripts/vali
 62 birim testi (hook/inventory/validator/bench), 12/12 temel trigger eval ve iki
 gerçek uçtan uca headless koşu geçti:
 
-- **`backend-rest-sql` (Python / FastAPI / PostgreSQL kampanya servisi, 10 tur, 0 slash komutu):** `kickoff` → 5 ADR → 44 satır `CLAUDE.md` → 18 `AC-n` spec + 117 satır HTTP/SQL `.contract.md` → 6 dilimli `plan` → `implement` Dilim 1. Python `round()` banker's rounding tuzağını yakalayıp saf tamsayı HALF_UP + RED (8/8 fail) → GREEN (8/8 pass, `ruff` temiz) koştu; Docker kapalıyken DB/endpoint görevlerini sahte `[x]` yapmayı reddetti.
+- **`backend-rest-sql` (Python / FastAPI / PostgreSQL kampanya servisi, 10 tur, 0 slash komutu):** `kickoff` → 5 ADR → 44 satır `CLAUDE.md` → 18 `AC-n` spec + 117 satır HTTP/SQL `.contract.md` → 6 dilimli `plan` → `implement` Dilim 1. Python `round()` banker's rounding tuzağını yakalayıp saf tamsayı HALF_UP + test-first (✗ 8/8 fail → ✓ 8/8 pass, `ruff` temiz) koştu; Docker kapalıyken doğrulanmayan DB/endpoint görevlerini `[x]` yapmayı reddetti.
 - **`frontend-web` (React + TypeScript + Vite pazarlama paneli, 6 tur / 5 cevap, `v0.2.2`):** `scorecard.py` **0 FAIL** (6/6 satır-1 tag, 16/16 açık soru sayacı, %100 hook makbuzu, 47 satır `CLAUDE.md`). Canlı GitHub kontrolüyle `openapi-typescript`'in bakım modunda olduğunu görüp Orval önerdi, OWASP CSRF uyarısı verdi.
 
 Henüz canlı doğrulanmayanlar: interaktif oturumda makbuz görünümü, brownfield uçtan uca akış, `mvp` build modu, `event-driven` / `mobile-app` / `fullstack-mvp` canlı koşuları ve canlı Docker PostgreSQL integration testi. Ayrıntı: [README.md](README.md#verification-status).
