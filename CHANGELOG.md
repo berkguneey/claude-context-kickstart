@@ -31,6 +31,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `context-sync` asked about one finding at a time and could apply patches it had not
+  shown; it now sends every diff in one message and takes one reply. Without a state
+  file it picks the baseline itself.
+- A long command could outrun the hook's 15 seconds and pass unchecked; the quote scan is
+  linear now, and a check that runs too long says so. `item.key` in inline code, `openssl`
+  writing a new key and token counters such as `$TOKEN_COUNT` are no longer blocked.
+- `inventory.py` lists at most 100 entries per kind with totals, puts fingerprints first
+  and leaves test files out of endpoints and HTTP clients.
+- A plan's tasks are no longer reported as open questions.
 - Secret guard: shell globs such as `.e*` no longer read secret files; `.envrc`,
   `prod.env`-style files, `.git-credentials`, `.aws/credentials` and secrets held in
   `*.tfvars` or `secrets*.yml` are covered; `git add` checks more than 500 files and

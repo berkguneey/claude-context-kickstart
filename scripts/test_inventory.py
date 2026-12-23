@@ -309,6 +309,27 @@ class Abuse(unittest.TestCase):
         self.assertFalse(marker.exists())
         self.assertEqual(before, after)
 
+    def test_output_stays_small_on_a_large_repository(self):
+        tree = {}
+        for s in range(10):
+            tree[f"s{s}/package.json"] = json.dumps({"name": f"s{s}", "dependencies": {"express": "4"}})
+            tree[f"s{s}/src/app.js"] = "const app=require('express')();\n" + "".join(
+                f"app.get('/r{s}/item{i}', h);\n" for i in range(150))
+        out = subprocess.run([sys.executable, str(SCRIPT), "--root", str(make(tree)), "--fingerprints"],
+                             capture_output=True, text=True).stdout
+        self.assertLess(len(out), 30_000)
+        inv = json.loads(out)
+        self.assertEqual(inv["totals"]["endpoints"], 1500)
+        self.assertLess(out.index('"fingerprints"'), out.index('"endpoints"'))
+        self.assertEqual({e["module"] for e in inv["endpoints"]}, {f"s{s}" for s in range(10)})
+
+    def test_endpoints_in_test_files_are_not_reported(self):
+        app = "const app=require('express')();\napp.get('/{}', h);\n"
+        root = make({"package.json": json.dumps({"name": "n", "dependencies": {"express": "4"}}),
+                     "src/app.js": app.format("real"), "test/app.js": app.format("a"), "src/app.test.js": app.format("b"),
+                     "src/__tests__/x.js": app.format("c"), "scripts/test_app.js": app.format("d")})
+        self.assertEqual([e["path"] for e in run(root)["endpoints"]], ["/real"])
+
     def test_secret_file_rule_equals_the_guards(self):
         env = {k: v for k, v in os.environ.items() if k != "KICKSTART_SECRET_GUARD"}
         probe = subprocess.run([sys.executable, "-c",

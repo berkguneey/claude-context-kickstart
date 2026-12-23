@@ -380,6 +380,27 @@ def run_all() -> None:
          "g.check_staging(sys.argv[2], [], ['a.py'])", str(GUARD.parent), many], capture_output=True, text=True)
     expect("files left unscanned are announced", 0 if "not checked" in unchecked.stdout else 1, 0)
 
+    # ---- second 2026-12-23 review: slow scans, attribute access, key generation, token counters
+    big = "cat > x.sh <<'EOF'\n" + "ls | grep foo\n" * 11000 + "EOF"
+    started = time.monotonic()
+    sh3(big)
+    expect("a large command is checked well inside the hook timeout", 0 if time.monotonic() - started < 5 else 1, 0)
+    for cmd in ('node -e "console.log(item.key)"', 'python3 -c "print(cfg.key)"', "python3 -c 'x = obj.meta.key; print(x)'",
+                "openssl genrsa -out dev.key 2048", "openssl req -x509 -newkey rsa:2048 -keyout dev.key -out dev.pem -nodes",
+                'echo "$TOKEN_COUNT"', 'echo "$MAX_TOKEN_LIMIT"'):
+        expect(f"near miss allowed: {cmd}", sh3(cmd), 0)
+    for cmd in ("cat server.key", "python3 -c \"print(open('server.key').read())\"",
+                "python3 -c \"import os; os.system('cat server.key')\"", "bash -c 'cat server.key'",
+                'node -e "log(item.key)" && cat server.key', "openssl rsa -in server.key -text", "openssl genrsa -out dev.key -text",
+                "openssl genrsa -out dev.key && cat dev.key", 'echo "$API_TOKEN"', 'echo "$TOKEN_COUNTRY_SECRET"'):
+        expect(f"still blocked: {cmd}", sh3(cmd), 2)
+    slow = subprocess.run(
+        [sys.executable, "-c", "import io, sys, time; sys.path.insert(0, sys.argv[1]); import secret_guard as g; g.TIME_LIMIT = 1; "
+         "g.check_bash = lambda *a: time.sleep(6); sys.stdin = io.StringIO(sys.argv[2]); g.main()", str(GUARD.parent),
+         json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}, "session_id": f"slow-{time.time()}"})],
+        capture_output=True, text=True)
+    expect("a check that runs out of time is announced", 0 if "not checked" in slow.stdout and slow.returncode == 0 else 1, 0)
+
     # ---- switches and robustness
     expect("KICKSTART_SECRET_GUARD=off disables it", run("Read", {"file_path": os.path.join(repo, ".env")}, repo, env={"KICKSTART_SECRET_GUARD": "off"}), 0)
     expect("malformed input never blocks", run("", {}, repo, raw="not json"), 0)

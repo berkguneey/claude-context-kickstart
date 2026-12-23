@@ -79,7 +79,7 @@ flowchart LR
 1. `context-sync` reads the last synced commit from the state file.
 2. It maps changed files to documents through their `covers` globs and checks
    drift signals from the generic list and the stack pack.
-3. The developer resolves findings one at a time; ADRs are superseded, not edited.
+3. One message shows every finding with its diff; one reply applies them. ADRs are superseded, not edited.
 
 ## Cross-cutting
 

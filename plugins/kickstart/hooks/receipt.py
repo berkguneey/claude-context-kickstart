@@ -55,8 +55,13 @@ def main() -> None:
     if not (has_state or rel.startswith("docs/context/") or OWN_KEYS.search(front)):
         return
     lines = len(text.rstrip("\n").split("\n"))
-    # An unticked checkbox is an Open Question, the same count the state file uses.
-    open_qs = len(re.findall(r"^- \[ \]", text, re.M))
+    # An unticked checkbox is an Open Question, the same count the state file uses. In a plan the
+    # checkboxes are tasks, so only its Open Questions section counts.
+    counted = text
+    if rel.endswith(".plan.md"):
+        section = re.search(r"^## Open Questions[^\n]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+        counted = section.group(1) if section else ""
+    open_qs = len(re.findall(r"^- \[ \]", counted, re.M))
     tail = f" · **{open_qs} open question{'s' if open_qs != 1 else ''}**" if open_qs or in_docs and rel.startswith("docs/context/") else ""
     msg = f"`kickstart ▸ wrote {rel}` {lines} lines{tail}"
     print(json.dumps({"systemMessage": msg}, ensure_ascii=False))

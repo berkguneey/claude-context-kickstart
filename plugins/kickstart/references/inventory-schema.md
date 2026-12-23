@@ -26,6 +26,7 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/inventory.py [--root DIR] [--fingerprints]
 | `tests` | `module`, `framework`, `evidence` | junit5, junit4, testng, pytest, unittest, jest, mocha, vitest. |
 | `style` | `kind`, `path` | checkstyle, spotless, editorconfig, eslint, prettier, ruff, flake8, pre-commit. |
 | `fingerprints` | module path to SHA-1 | Only with `--fingerprints`. Covers file names, sizes and contents, uncommitted edits included. Secret files do not count. |
+| `totals` | list name to count | Only for lists longer than 100: those hold the first 100, taken from the modules in turn. Read the code for the rest. Endpoints and HTTP clients found in test files are left out. |
 | `skipped` | `path`, `reason` | symlink, outside root, too large, binary, unreadable, file limit, time limit. Say these out loud in the survey. |
 
 ## Limits worth knowing

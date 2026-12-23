@@ -13,7 +13,7 @@ verdict: every list means "found", never "complete", and a regex can miss a fram
 
 ## Budget
 
-- Per module: **20 reads plus 10 for each deployable module**, and at most **100 reads** for the whole
+- Read budget: **20 reads plus 10 for each deployable module**, and at most **100 reads** for the whole
   survey, plus 10 searches. The caps are the author's judgment and are not measured; state the budget
   used in the summary so the user can see it. Raise it only if the user asks.
 - Prefer manifests, entry points and configuration over deep source reading.

@@ -39,14 +39,19 @@ changes. It proposes; the developer decides.
 
 ## Step 1: Choose the baseline
 
-1. Read `docs/context/.kickstart.json`; `sync.commit` is the baseline.
-2. If the argument is `since <commit>`, use that instead.
-3. If there is no baseline (no state file, or no commits), ask for one:
-   recommend the commit that last touched `docs/context/` found with
-   `git log -1 --format=%h -- docs/context`. If the repo has no commits, switch
-   to a snapshot review: read the docs and the code and report contradictions
-   without diffing.
-4. Run `git status --short`. Uncommitted changes are included; say so.
+List, search and read with the Glob, Grep and Read tools, also for plugin files; the
+shell is only for `git` and `date`, one command at a time. A shell `grep`, `sed`,
+`cat` or a chain stops at a permission prompt.
+
+1. `since <commit>` as argument, else `sync.commit` in `docs/context/.kickstart.json`.
+2. With neither, take the commit that last touched the context documents
+   (`git log -1 --format=%h -- docs/context CLAUDE.md AGENTS.md`) and go on. The
+   report names it and how to pick another. Do not stop to ask.
+3. With no commits, compare the documents with the code as it is.
+4. `git status --short`. Uncommitted changes are included; say so.
+
+A repository with only `CLAUDE.md` or `AGENTS.md`, from `/init` or another tool, is
+a normal case: check those files and do not create a state file.
 
 ## Step 2: Collect changes
 
@@ -80,56 +85,52 @@ changes. It proposes; the developer decides.
    translation patch per document (see `doc-conventions.md`, Language); the user
    decides, and nothing is translated silently.
 
-## Step 4: Report
+## Step 4: One message
 
-Print a table before changing anything:
+Send everything in one message, in this order, and change nothing yet.
+
+1. The baseline and what was compared, in one or two lines.
+2. The table:
 
 | # | Doc | Section | Drift | Evidence | Confidence |
 | :- | :- | :- | :- | :- | :- |
 | 1 | ARCHITECTURE.md | Containers | missing: new `billing-worker` module | `billing-worker/pom.xml` (commit 3f2a9c1) | high |
 
+3. Under each number, the patch as a `diff` block, exactly as it will be written.
+4. What applying also does: the baseline moves to HEAD (with uncommitted changes it
+   stays, and they will show again after the commit).
+5. How to answer in one reply: `apply all`, or `apply 1,3; skip 2; question 4`.
+
 Drift types: `stale` (says something no longer true), `missing` (code has
 something the doc lacks), `contradiction` (doc and code disagree), `decision`
-(the change reverses an ADR). Confidence is high only with direct evidence
-(a file or diff); otherwise medium or low, and the item is phrased as a
-question.
+(the change reverses an ADR or a stated rule). Confidence is high only with direct
+evidence (a file or diff); otherwise medium or low, phrased as a question.
 
-Recompute `open_questions` for the state file as described in
-[references/state-file.md](../../references/state-file.md) and report the count.
+Two kinds are not part of `apply all`, and the message says so:
 
-If nothing drifted, say exactly that, state what was checked, and still offer
-to move the baseline.
+- `decision`: never edit an ADR. Offer `a` keep the rule (the code needs the change)
+  or `b` supersede it through `kickstart:adr` in `supersede` mode.
+- `PRODUCT.md`: intent cannot be read from code. Show the diff as a proposal that
+  needs its number.
 
-## Step 5: Resolve one finding at a time
+If nothing drifted, say exactly that, state what was checked, and offer to move the
+baseline.
 
-For each finding, in table order, show the proposed patch as a small diff and
-ask: apply / edit / skip / record as open question. Apply with `Edit` only on
-"apply". Rules:
+## Step 5: Apply and close, in the same turn
 
-- Never edit an ADR. For a `decision` finding, propose a new superseding ADR and
-  hand off to `kickstart:adr` in `supersede` mode.
-- Never change `status: confirmed` to anything else silently; a patch to a
-  confirmed document keeps it confirmed only if the user approved the patch.
-- Do not touch `PRODUCT.md` content from code evidence; ask the user instead,
-  because intent cannot be read from code.
-- Anything you cannot verify becomes an Open Question in the affected doc.
-
-## Step 6: Close out
-
-After the last finding:
-
-1. Update `last-reviewed` (from `date -u +%F`) only on documents the user
-   reviewed in this run, including ones with no drift when the user confirmed
-   they are still right.
-2. Update `sync.commit` to `git rev-parse --short HEAD` and `sync.date` in the
-   state file, after confirmation, and the `Verified` line in `CLAUDE.md` when its
-   commands and paths were checked.
-3. Print: findings applied, skipped, converted to questions, new ADRs, and the
-   documents that were not reviewed. Do not commit.
+1. Apply the chosen diffs with `Edit`, exactly as shown. `question` records an Open
+   Question in that document. Anything you could not verify is offered as a question.
+2. A confirmed document stays `confirmed` only when the user approved its patch.
+3. Set `last-reviewed` (`date -u +%F`) on the documents the user reviewed.
+4. With a state file: set `sync.commit` to `git rev-parse --short HEAD`, `sync.date`,
+   and `open_questions` as in `${CLAUDE_PLUGIN_ROOT}/references/state-file.md`.
+   Update the `Verified` line in `CLAUDE.md` when its commands and paths were checked.
+5. Report applied, skipped, questions, new ADRs, what was left unanswered and what was
+   not reviewed. Do not commit.
 
 ## Done when
 
-- Every finding was applied, skipped or recorded, each by user choice.
+- Every finding was applied, skipped, recorded or reported as unanswered.
 - No ADR file changed.
 - The baseline moved only after the user agreed.
 

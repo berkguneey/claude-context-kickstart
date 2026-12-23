@@ -38,6 +38,7 @@ import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
@@ -88,7 +89,8 @@ AZURITE_KEY = ("Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K
 SECRET_NAME = re.compile(r"(?i)token|secret|passw(?:or)?d|passwd|pwd|api[_-]?key|apikey|private[_-]?key|credential|auth[_-]?(?:key|token|secret|header)")
 # Names that contain a secret word and are not secrets: the working directory, LLM token limits,
 # tokenizers and Kubernetes `secretName`. GitHub workflow keys are benign only with their keywords.
-NOT_SECRET_NAME = re.compile(r"(?i)^(?:old)?pwd$|(?:^|[._-])max[-_]?(?:\w+[-_])?tokens$|tokeni[sz]er|(?:^|[._-])secret[-_]?name$")
+NOT_SECRET_NAME = re.compile(r"(?i)^(?:old)?pwd$|(?:^|[._-])max[-_]?(?:\w+[-_])?tokens$|tokeni[sz]er|(?:^|[._-])secret[-_]?name$"
+                             r"|(?:^|[._-])tokens?[-_](?:count|limit|usage|budget|used|remaining|total)$")
 WORKFLOW_KEYWORDS = {"read", "write", "inherit"}
 KV_LINE = re.compile(r"^\s*([A-Za-z0-9_.\[\]-]+)\s*[:=]\s*(.+?)\s*$")
 XML_SECRET = re.compile(r"(?i)<(?:password|passphrase|secret|token)>\s*([^<\s][^<]*?)\s*</")
@@ -124,6 +126,7 @@ SAFE_ENV = re.compile(r"(?i)\.(?:example|sample|template|dist)$")
 # Config files that are read freely unless they hold a secret (the hook looks inside).
 CONFIG_FILE = re.compile(r"(?i)^(?:application[-\w.]*\.(?:ya?ml|properties)|secrets?[-\w.]*\.ya?ml|[-\w.]*\.tfvars|settings[-\w.]*\.xml|\.zshrc|\.bashrc|\.profile|\.bash_profile|\.zprofile)$")
 MAX_SCAN_BYTES = 1_000_000
+TIME_LIMIT = 12  # hooks.json cuts the hook off at 15 and then lets the call through without a word
 # Commands that mention a file without being able to show its content. Anything else that names
 # a secret file is blocked: a denylist of readers misses every command nobody thought of.
 NON_READING = {"ls", "stat", "test", "[", "[[", "touch", "chmod", "chown", "chgrp", "rm", "mv", "mkdir", "rmdir",
@@ -691,24 +694,42 @@ COPY = re.compile("(?P<keep>" + START + r"cp(?:\s+-[fipv]+)*\s+(?P<src>[^\s;&|<>
                   r"(?=[ \t]*(?:$|[;&|\n)]))")
 
 
-def outside_quotes(text: str, position: int) -> bool:
-    """False inside a quoted string, where a `| grep` is only text and rewriting after it could
-    swallow the real command that follows the closing quote."""
+# Code handed to an interpreter: `item.key` there is an attribute. Only the code-expression shape is
+# dropped, so a file name in a string (`'server.key'`, `cat server.key`) is still seen.
+INLINE_CODE = re.compile("(?P<keep>" + START + r"(?:python3?|node|ruby|deno)(?:\s+-[A-Za-z]+)*?\s+(?:-c|-e|-p|--eval|--print)\s+)"
+                         "(?P<code>" + QUOTED + ")")
+ATTRIBUTE = re.compile(r"(?<=[(\[{=,])(\s*)[A-Za-z_]\w*(?:\.\w+)*\.(?:key|pem)(?=\s*(?:[)\]},;+]|==|!=|$))")
+# These openssl commands write a new key without printing it (unless `-text` asks for it).
+NEW_KEY = re.compile("(?P<keep>" + START + r"openssl\s+(?:genrsa|genpkey|req|ecparam)\b)(?P<args>[^;&|\n]*)")
+KEY_OUTPUT = re.compile(r"(\s-(?:out|keyout)\s+)[^\s;&|<>$`'\"]+")
+
+
+def quote_map(text: str) -> bytearray:
+    """For each position, 1 when it is outside quotes. Inside them a `| grep` is only text, and
+    rewriting after it could swallow the real command that follows the closing quote. Built once:
+    asking per match made a long command quadratic."""
+    free = bytearray(len(text) + 1)
     quote, i = "", 0
-    while i < position:
+    while i < len(text):
+        free[i] = not quote
         c = text[i]
         if c == "\\" and quote != "'":
-            i += 1
-        elif quote:
+            if i + 1 < len(text):
+                free[i + 1] = not quote
+            i += 2
+            continue
+        if quote:
             quote = "" if c == quote else quote
         elif c in "'\"":
             quote = c
         i += 1
-    return not quote
+    free[len(text)] = not quote
+    return free
 
 
 def rewrite(pattern: re.Pattern, command: str, replace) -> str:
-    return pattern.sub(lambda m: replace(m) if outside_quotes(m.string, m.start()) else m.group(0), command)
+    free = quote_map(command)
+    return pattern.sub(lambda m: replace(m) if free[m.start()] else m.group(0), command)
 
 
 def without_inert_text(command: str) -> str:
@@ -717,6 +738,19 @@ def without_inert_text(command: str) -> str:
         previous, command = command, rewrite(MESSAGE_ARG, command, lambda m: m.group("keep") + "TEXT")
     command = rewrite(SEARCH_PATTERN, command, lambda m: m.group("keep") + "PATTERN")
     command = rewrite(ECHO_TO_FILE, command, lambda m: m.group("keep") + "TEXT ")
+
+    def inline(m: re.Match) -> str:
+        code = m.group("code")
+        return m.group("keep") + code[0] + ATTRIBUTE.sub(r"\1ATTRIBUTE", code[1:-1]) + code[-1]
+
+    def new_key(m: re.Match) -> str:
+        args = m.group("args")
+        if re.search(r"\s-text\b", args):
+            return m.group(0)
+        return m.group("keep") + KEY_OUTPUT.sub(r"\1OUTPUT", args)
+
+    command = rewrite(INLINE_CODE, command, inline)
+    command = rewrite(NEW_KEY, command, new_key)
 
     def copy(m: re.Match) -> str:
         source, target = m.group("src").strip("'\""), m.group("dst").strip("'\"")
@@ -762,6 +796,14 @@ def check_bash(inp: dict, cwd: str) -> None:
                       "the variable NAMES, never the values (set KICKSTART_SECRET_GUARD=off for a command that is safe).")
 
 
+class OutOfTime(BaseException):
+    """Not an Exception, so that no `except Exception` on the way swallows it."""
+
+
+def out_of_time(*_args) -> None:
+    raise OutOfTime
+
+
 def main() -> None:
     try:
         data = json.load(sys.stdin)
@@ -772,6 +814,10 @@ def main() -> None:
     except Exception:  # noqa: BLE001 - never block on input we cannot read, but say so
         notify_once("secret guard error: this call was not checked (unreadable hook input)")
         return
+    timer = hasattr(signal, "SIGALRM")  # not on Windows: there a slow check still ends unannounced
+    if timer:
+        signal.signal(signal.SIGALRM, out_of_time)
+        signal.setitimer(signal.ITIMER_REAL, TIME_LIMIT)
     try:
         if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
             check_write(inp, cwd)
@@ -783,8 +829,13 @@ def main() -> None:
             check_bash(inp, cwd)
     except SystemExit:
         raise
+    except OutOfTime:
+        notify_once("secret guard: this call was not checked (checking it took too long)")
     except Exception:  # noqa: BLE001 - fail open, visibly
         notify_once("secret guard error: this call was not checked (internal error)")
+    finally:
+        if timer:
+            signal.setitimer(signal.ITIMER_REAL, 0)
 
 
 if __name__ == "__main__":

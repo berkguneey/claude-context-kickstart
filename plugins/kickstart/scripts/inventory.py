@@ -40,6 +40,27 @@ SECRET_FILE = re.compile(
 SECRET_PATH = re.compile(r"(?i)(?:^|/)\.aws/credentials$")
 SAFE_ENV = re.compile(r"(?i)\.(?:example|sample|template|dist)$")
 HTTP_METHODS = ("GET", "POST", "PUT", "DELETE", "PATCH")
+LIST_LIMIT = 100  # most entries per list: a tool result that is too long gets cut, and the tail is lost
+# Endpoints and clients found in tests are not the system's.
+TEST_PATH = re.compile(r"(?:^|/)(?:tests?|__tests__|testdata|fixtures)/|(?:^|/)test_[^/]*$|(?:_test|\.test|\.spec)\.\w+$|(?:Test|Tests|IT)\.java$")
+
+
+def outside_tests(items: list[dict]) -> list[dict]:
+    return [i for i in items if not TEST_PATH.search(i.get("evidence", "").rsplit(":", 1)[0])]
+
+
+def capped(items: list) -> list:
+    """At most LIST_LIMIT entries in their old order, taken from the modules in turn so that
+    one large module does not hide the others."""
+    if len(items) <= LIST_LIMIT:
+        return items
+    seen: dict[str, int] = {}
+    ranked = []
+    for index, item in enumerate(items):
+        module = item.get("module", "") if isinstance(item, dict) else ""
+        ranked.append((seen.get(module, 0), index))
+        seen[module] = seen.get(module, 0) + 1
+    return [items[i] for i in sorted(i for _, i in sorted(ranked)[:LIST_LIMIT])]
 
 
 def is_secret_file(name: str) -> bool:
@@ -841,7 +862,7 @@ def fingerprints(scan: Scan, modules: dict[str, dict]) -> dict[str, str]:
 def build(scan: Scan, with_fingerprints: bool = False) -> dict:
     module_list = collect_modules(scan)
     modules = {m["path"]: m for m in module_list}
-    endpoints = dedupe(java_endpoints(scan, modules) + openapi_endpoints(scan, modules) + python_js_endpoints(scan, modules),
+    endpoints = dedupe(outside_tests(java_endpoints(scan, modules) + openapi_endpoints(scan, modules) + python_js_endpoints(scan, modules)),
                        lambda i: (i["module"], i["method"], i["path"]))
     keys, toggles = config_keys(scan, modules)
     result = {
@@ -852,7 +873,7 @@ def build(scan: Scan, with_fingerprints: bool = False) -> dict:
         "endpoints": sorted(endpoints, key=lambda i: (i["module"], i["path"], i["method"])),
         "messaging": dedupe(messaging(scan, modules), lambda i: (i["kind"], i["direction"], i["topic"], i["module"])),
         "stores": dedupe(stores(scan, modules), lambda i: (i["module"], i["type"])),
-        "http_clients": dedupe(http_clients(scan, modules), lambda i: (i["module"], i["target"])),
+        "http_clients": dedupe(outside_tests(http_clients(scan, modules)), lambda i: (i["module"], i["target"])),
         "config_keys": keys,
         "toggles": toggles,
         "migrations": migrations(scan),
@@ -861,10 +882,17 @@ def build(scan: Scan, with_fingerprints: bool = False) -> dict:
         "style": dedupe(style(scan), lambda i: (i["kind"], i["path"])),
         "skipped": scan.skipped,
     }
-    if with_fingerprints:
-        result["fingerprints"] = fingerprints(scan, modules)
-        result["skipped"] = scan.skipped
-    return result
+    head = {key: result.pop(key) for key in ("version", "root", "commit")}
+    if with_fingerprints:  # first, so that a cut-off result still carries the reuse keys
+        head["fingerprints"] = fingerprints(scan, modules)
+    totals = {}
+    for key, value in result.items():
+        if key != "modules" and isinstance(value, list) and len(value) > LIST_LIMIT:
+            totals[key] = len(value)
+            result[key] = capped(value)
+    if totals:
+        head["totals"] = totals
+    return {**head, **result}
 
 
 def main(argv: list[str]) -> int:
@@ -885,7 +913,7 @@ def main(argv: list[str]) -> int:
         sys.stderr.write(f"inventory failed: {type(e).__name__}: {e}\n")
         print(json.dumps({"version": VERSION, "root": ".", "error": f"{type(e).__name__}: {e}", "skipped": []}))
         return 0
-    print(json.dumps(result, indent=2, ensure_ascii=False))
+    print(json.dumps(result, separators=(",", ":"), ensure_ascii=False))
     return 0
 
 

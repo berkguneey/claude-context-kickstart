@@ -6,8 +6,8 @@ date: 2026-03-17
 
 # Plan: Place order
 
-Fictional example. The blocking Open Question (Catalog down) is planned around:
-slice 4 is marked blocked and slices 1 to 3 do not depend on it.
+Fictional example. What happens when the Catalog is down is still open and does not
+block a slice: slice 4 rejects unknown SKUs, and the outage behaviour is decided before launch.
 
 ## Slices
 
@@ -38,7 +38,7 @@ slice 4 is marked blocked and slices 1 to 3 do not depend on it.
   - [ ] Return the existing order on conflict.
 - Done when: sending the same request twice yields one order and one event.
 
-### Slice 4: SKU validation (blocked by the Catalog-down question)
+### Slice 4: SKU validation
 - Covers: AC-4
 - Outcome: unknown SKUs are rejected.
 - Tasks:
@@ -70,7 +70,7 @@ gateway routes campaign traffic once slice 3 is done.
 
 ## Decisions needed
 
-- Behaviour when the Catalog is down (blocks slice 4).
+- Behaviour when the Catalog is down (spec Open Question, non-blocking; decide before launch).
 
 ## Open Questions
 
