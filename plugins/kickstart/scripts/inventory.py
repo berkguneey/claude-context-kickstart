@@ -30,18 +30,22 @@ from pathlib import PurePosixPath
 VERSION = 1
 SKIP_DIRS = {".git", ".hg", ".svn", "node_modules", "target", "build", "dist", "out", ".gradle", ".idea", ".vscode",
              ".venv", "venv", "env", "__pycache__", ".tox", ".mypy_cache", ".pytest_cache", "vendor", ".next", "coverage"}
-# Same rule as plugins/kickstart/hooks/secret_guard.py (SECRET_FILE and SAFE_ENV); a test keeps them equal.
+# Same rule as plugins/kickstart/hooks/secret_guard.py (SECRET_FILE, SECRET_PATH, SAFE_ENV); a test keeps them equal.
 SECRET_FILE = re.compile(
     r"(?i)(?:^\.env(?:\..+)?$|\.pem$|\.key$|\.p12$|\.pfx$|\.jks$|\.keystore$|\.p8$|\.ovpn$|^id_(?:rsa|dsa|ecdsa|ed25519)$|"
-    r"^credentials(?:\..+)?\.json$|^service[-_]account.*\.json$|^\.netrc$|^\.npmrc$|^\.pgpass$)"
+    r"^credentials(?:\..+)?\.json$|^service[-_]account.*\.json$|^\.netrc$|^\.npmrc$|^\.pgpass$|^\.envrc$|^\.git-credentials$|"
+    # Named environments only: `process.env` and `app.env` are code, not files.
+    r"^(?:prod|production|dev|development|staging|stage|local|live|docker|secrets?)\.env$)"
 )
+SECRET_PATH = re.compile(r"(?i)(?:^|/)\.aws/credentials$")
 SAFE_ENV = re.compile(r"(?i)\.(?:example|sample|template|dist)$")
 HTTP_METHODS = ("GET", "POST", "PUT", "DELETE", "PATCH")
 
 
 def is_secret_file(name: str) -> bool:
-    base = os.path.basename(name.replace("\\", "/"))
-    return bool(SECRET_FILE.search(base)) and not SAFE_ENV.search(base)
+    normal = name.replace("\\", "/")
+    base = os.path.basename(normal)
+    return bool(SECRET_PATH.search(normal) or SECRET_FILE.search(base)) and not SAFE_ENV.search(base)
 
 
 class Scan:

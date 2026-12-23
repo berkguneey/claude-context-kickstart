@@ -15,9 +15,10 @@ import os
 import re
 import sys
 
-# Documents this plugin writes. CLAUDE.md counts only inside a project that already has the
-# kickstart state file, so an unrelated CLAUDE.md edit never produces a receipt.
-DOC_DIRS = ("docs/context/", "docs/adr/", "docs/research/", "docs/specs/", "docs/plans/")
+# Documents this plugin writes. Other tools use docs/adr and docs/specs too, so without the kickstart
+# state file only docs/context and files with this plugin's front matter count, and CLAUDE.md never does.
+DOC_DIRS = ("docs/context/", "docs/adr/", "docs/research/", "docs/specs/")
+OWN_KEYS = re.compile(r"^(?:doc|spec|plan-for|contract-for|deciders|topic):", re.M)
 
 
 def main() -> None:
@@ -41,13 +42,17 @@ def main() -> None:
     if rel.startswith(".."):
         return
     in_docs = rel.startswith(DOC_DIRS)
-    is_claude_md = rel == "CLAUDE.md" and os.path.exists(os.path.join(cwd, "docs/context/.kickstart.json"))
+    has_state = os.path.exists(os.path.join(cwd, "docs/context/.kickstart.json"))
+    is_claude_md = rel == "CLAUDE.md" and has_state
     if not (in_docs or is_claude_md):
         return
     try:
         with open(full, encoding="utf-8") as fh:
             text = fh.read()
     except OSError:
+        return
+    front = text.split("---", 2)[1] if text.startswith("---") and text.count("---") > 1 else ""
+    if not (has_state or rel.startswith("docs/context/") or OWN_KEYS.search(front)):
         return
     lines = len(text.rstrip("\n").split("\n"))
     # An unticked checkbox is an Open Question, the same count the state file uses.

@@ -313,13 +313,15 @@ class Abuse(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k != "KICKSTART_SECRET_GUARD"}
         probe = subprocess.run([sys.executable, "-c",
                                 f"import importlib.util as u,json;s=u.spec_from_file_location('g','{GUARD}');m=u.module_from_spec(s);s.loader.exec_module(m);"
-                                "print(json.dumps([m.SECRET_FILE.pattern,m.SAFE_ENV.pattern]))"], capture_output=True, text=True, env=env)
-        guard_secret, guard_safe = json.loads(probe.stdout)
+                                "print(json.dumps([m.SECRET_FILE.pattern,m.SAFE_ENV.pattern,m.SECRET_PATH.pattern]))"], capture_output=True, text=True, env=env)
+        guard_secret, guard_safe, guard_path = json.loads(probe.stdout)
         spec = importlib.util.spec_from_file_location("inventory_script", SCRIPT)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         self.assertEqual(mod.SECRET_FILE.pattern, guard_secret)
         self.assertEqual(mod.SAFE_ENV.pattern, guard_safe)
+        self.assertEqual(mod.SECRET_PATH.pattern, guard_path)
+        self.assertTrue(mod.is_secret_file("home/.aws/credentials"))
 
     def test_bad_root_exits_2_and_an_internal_error_prints_json(self):
         r = subprocess.run([sys.executable, str(SCRIPT), "--root", "/nonexistent-dir-xyz"], capture_output=True, text=True)

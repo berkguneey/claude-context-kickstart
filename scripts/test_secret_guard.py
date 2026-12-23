@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -294,6 +295,90 @@ def run_all() -> None:
     expect("Grep star-dot-json allowed", g(pattern="x", glob="**/*.json"), 0)
     expect("Grep two stars over source allowed", g(pattern="x", glob="*_*.py"), 0)
     expect("Grep ordinary class over source allowed", g(pattern="x", glob="*.[jt]s"), 0)
+
+    # ---- everyday commands that the 2026-12-23 review found blocked for no reason
+    for cmd in ("echo $PWD", "echo $MAX_TOKENS", 'grep -n ".env" .gitignore', 'grep -rn "event.key" src/',
+                "rg -n '.env' README.md", 'jq ".key" data.json', "cp .env.example .env",
+                'git commit -m "fix: source of .env loading"', 'gh pr create --body "add .env to gitignore"'):
+        expect(f"allowed: {cmd}", b(cmd, make_repo(".env*\n")), 0)  # a clean repo: `repo` has a staged secret by now
+    # ... and the near misses that must stay blocked
+    for cmd in ("grep API .env", "grep -e API .env", "grep -rn x .env.local", "jq . credentials.json",
+                "cp .env /tmp/copy", "cp .env .env.example", 'git commit -m "$(cat .env)"', "echo $OLDPWD_SECRET",
+                "echo $GH_TOKEN"):
+        expect(f"blocked: {cmd}", b(cmd), 2)
+    for name, text in (("ci.yml", "permissions:\n  id-token: write\n"), ("call.yml", "secrets: inherit\n"),
+                       ("model.yaml", "max_tokens: 4096\n"), ("nlp.toml", "tokenizer = 'cl100k_base'\n"),
+                       ("tls.yaml", "secretName: web-tls\n")):
+        expect(f"allowed config: {text.splitlines()[-1].strip()}", w(name, text), 0)
+    expect("a real value under a token name is still blocked", w("auth.yaml", f"api_token: {HUNTER}\n"), 2)
+
+    # ---- the hook runs before `git add`, so what is about to be staged has to be checked
+    chain = make_repo(".env*\n")
+    Path(chain, "cfg.ts").write_text("export const a = 1\n")
+    sh(chain, "git", "add", "cfg.ts")
+    sh(chain, "git", "commit", "-qm", "init")
+    Path(chain, "cfg.ts").write_text(f'export const token = "{GITHUB_TOKEN}"\n')
+    for cmd in ("git add cfg.ts && git commit -m x", "git add -A && git commit -m x", "git add cfg.ts",
+                "git commit cfg.ts -m x", "git commit -m x -- cfg.ts"):
+        expect(f"unstaged secret is caught: {cmd}", b(cmd, chain), 2)
+    Path(chain, "cfg.ts").write_text("export const a = 2\n")
+    Path(chain, "new.ts").write_text(f'export const token = "{GITHUB_TOKEN}"\n')
+    expect("untracked file with a secret is not staged", b("git add new.ts", chain), 2)
+    expect("adding a clean file beside it is allowed", b("git add cfg.ts && git commit -m x", chain), 0)
+    expect("committing a clean path is allowed", b("git commit cfg.ts -m x", chain), 0)
+    heredoc = "git commit -m \"$(cat <<'EOF'\nfix: source of .env loading\nEOF\n)\""
+    expect("a heredoc commit message that mentions .env is allowed", b(heredoc, chain), 0)
+    expect("a heredoc body is not a way to read .env", b("cat <<'EOF'\nx\nEOF\ncat .env", chain), 2)
+    expect("a file called grep does not hide the next operand", b("cat grep .env", chain), 2)
+    expect("naming a secret file on git commit is blocked", b("git commit -m 'a' .env", chain), 2)
+    expect("a quoted pipe to grep cannot hide the next command", b('echo "a | grep " && cat ".env"', chain), 2)
+    Path(chain, "sub").mkdir()
+    Path(chain, "sub", "deep.ts").write_text(f'export const token = "{GITHUB_TOKEN}"\n')
+    expect("a new file is checked when added from a subdirectory", b("git add deep.ts", str(Path(chain, "sub"))), 2)
+    expect("`git add .` in a subdirectory is checked", b("git add .", str(Path(chain, "sub"))), 2)
+
+    # ---- 0.3.0 review: shell globs, more secret files, long `git add`, near misses
+    r03 = make_repo(".env*\n")
+    sh3 = lambda cmd: run("Bash", {"command": cmd}, r03)  # noqa: E731
+    wr = lambda name, text: run("Write", {"file_path": os.path.join(r03, name), "content": text}, r03)  # noqa: E731
+    rd = lambda name: run("Read", {"file_path": os.path.join(r03, name)}, r03)  # noqa: E731
+    for cmd in ("cat .env*", "cat .en?", "cat .e*", "head -5 config/.env.pro*", "cat .np*", "cat id_r*",
+                "find . -name '*.pem' | xargs openssl x509 -in", "find . -name '*.pem' -exec cat {} +",
+                "echo .env | xargs cat", "cat $(echo .env)", "cat ~/.aws/credentials", "cat .envrc",
+                ". .env", ". ./.env", "true && . .env", "echo $(. .env)",
+                "echo .env > list.txt; xargs cat < list.txt"):
+        expect(f"still or newly blocked: {cmd}", sh3(cmd), 2)
+    for cmd in ("cat *.py", "cat do*", "ls -la .e*", "sed -n '/^id.*/p' notes.txt",
+                "find . -name '*.pem'", "find certs -type f -name '*.key'",
+                'echo ".env" >> .gitignore && cat .gitignore', "printf '.env\\n' >> .gitignore; cat .gitignore",
+                "grep -rn process.env src/", "node -e 'console.log(process.env.HOME)'"):
+        expect(f"near miss allowed: {cmd}", sh3(cmd), 0)
+    started = time.monotonic()
+    sh3("echo " + "a" * 40 + " " + "b " * 200 + "| cat")
+    expect("a long echo does not stall the guard", 0 if time.monotonic() - started < 3 else 1, 0)
+    for name in (".envrc", "prod.env", "production.env", ".git-credentials", ".aws/credentials"):
+        expect(f"reading {name} is blocked", rd(name), 2)
+    for name in ("example.env", "src/process.env.ts", "docs/credentials"):
+        expect(f"reading {name} is allowed", rd(name), 0)
+    for name, line in (("terraform.tfvars", 'db_password = "' + HUNTER + '"'), ("secrets.yml", "password: " + HUNTER)):
+        Path(r03, name).write_text(line + "\n")
+        expect(f"reading {name} that holds a secret is blocked", rd(name), 2)
+        Path(r03, name).write_text('region = "eu-west-1"\n')
+        expect(f"reading {name} without a secret is allowed", rd(name), 0)
+    for line in ("token-ttl-seconds: 3600", "password-min-length: 12", "tokenTtl: 900", "token_url: https://id.example.invalid/oauth",
+                 "password_file: /run/secrets/db", "POSTGRES_PASSWORD: postgres", "RABBITMQ_DEFAULT_PASS: guest"):
+        expect(f"setting that is not a secret is allowed: {line}", wr("app.yml", line + "\n"), 0)
+    for line in ("password: " + HUNTER, "token_ttl_secret: " + HUNTER, "client_secret: " + HUNTER):
+        expect(f"setting that is a secret stays blocked: {line.split(':')[0]}", wr("app.yml", line + "\n"), 2)
+    many = make_repo(None)
+    for i in range(600):
+        Path(many, f"f{i:04}.py").write_text("x = 1\n")
+    Path(many, "f0550.py").write_text(f'KEY = "{AWS_KEY}"\n')
+    expect("a secret past the 500th new file is found by `git add -A`", run("Bash", {"command": "git add -A"}, many), 2)
+    unchecked = subprocess.run(
+        [sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import secret_guard as g; g.SCAN_SECONDS = -1; "
+         "g.check_staging(sys.argv[2], [], ['a.py'])", str(GUARD.parent), many], capture_output=True, text=True)
+    expect("files left unscanned are announced", 0 if "not checked" in unchecked.stdout else 1, 0)
 
     # ---- switches and robustness
     expect("KICKSTART_SECRET_GUARD=off disables it", run("Read", {"file_path": os.path.join(repo, ".env")}, repo, env={"KICKSTART_SECRET_GUARD": "off"}), 0)

@@ -7,11 +7,12 @@ other exit code lets it through. Scope and reasons: ADR 0013 and ADR 0015.
 
 What it blocks
   - Writing text that looks like a secret into a file that git does not ignore.
-  - Reading secret files (.env, private keys, key stores, credential files), and reading config
-    files (application*.yml, settings.xml, shell rc files) that hold a secret. Names only.
+  - Reading secret files (.env, .envrc, private keys, key stores, credential files), and reading
+    config files (application*.yml, secrets*.yml, *.tfvars, settings.xml, shell rc files) that hold
+    a secret. Names only.
   - Grep that names a secret file. Commands that name one, unless the command cannot read it.
   - Printing named secret variables (`printenv TOKEN`, `echo $API_TOKEN`) or the whole environment.
-  - git add of secret files, and git commit of staged or modified content that holds a secret.
+  - git add of secret files or of content that holds a secret, and git commit of such content.
   - Passing a secret on a command line, where it lands in the transcript and shell history.
 
 Design limits, on purpose
@@ -40,6 +41,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timezone
 
 if os.environ.get("KICKSTART_SECRET_GUARD", "").lower() in ("off", "0", "false", "no"):
@@ -84,16 +86,25 @@ AZURE_KEY = re.compile(r"AccountKey=([A-Za-z0-9+/]{40,}={0,2})")
 AZURITE_KEY = ("Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==")  # public emulator key
 # A name that suggests a secret. `auth` alone is not enough ($AUTHOR); it needs a secret-like partner.
 SECRET_NAME = re.compile(r"(?i)token|secret|passw(?:or)?d|passwd|pwd|api[_-]?key|apikey|private[_-]?key|credential|auth[_-]?(?:key|token|secret|header)")
+# Names that contain a secret word and are not secrets: the working directory, LLM token limits,
+# tokenizers and Kubernetes `secretName`. GitHub workflow keys are benign only with their keywords.
+NOT_SECRET_NAME = re.compile(r"(?i)^(?:old)?pwd$|(?:^|[._-])max[-_]?(?:\w+[-_])?tokens$|tokeni[sz]er|(?:^|[._-])secret[-_]?name$")
+WORKFLOW_KEYWORDS = {"read", "write", "inherit"}
 KV_LINE = re.compile(r"^\s*([A-Za-z0-9_.\[\]-]+)\s*[:=]\s*(.+?)\s*$")
 XML_SECRET = re.compile(r"(?i)<(?:password|passphrase|secret|token)>\s*([^<\s][^<]*?)\s*</")
 SHELL_EXPORT = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.+?)\s*$")
-CONFIG_EXT = (".properties", ".yml", ".yaml", ".toml", ".ini", ".cfg", ".conf", ".env")
+CONFIG_EXT = (".properties", ".yml", ".yaml", ".toml", ".ini", ".cfg", ".conf", ".env", ".tfvars")
+# Settings that describe a secret without holding one. The number and URL forms are exempt only when
+# the value fits, and a `..._url` can itself be a credential (webhooks), so only token and auth endpoints pass.
+NUMBER_SETTING = re.compile(r"(?i)(?:ttl|length|timeout|expiry|expiration|expires[-_.]?in)(?:[-_.]?(?:seconds|minutes|hours|days|ms))?$")
+DURATION = re.compile(r"^\d+\s*(?:ms|s|m|h|d)?$")
+PLACE_SETTING = re.compile(r"(?i)(?:file|path|dir)$|(?:token|auth\w*|jwks?)[-_.]?(?:url|uri|endpoint)$")
 # Whole-token placeholder shapes only. A substring test ("contains password") would let a real
 # password such as "MyPassword123x" through.
 PLACEHOLDER = re.compile(
     r"(?i)^(?:\[[^\]]*\]|<[^>]*>|\$\{[^}]*\}|\{\{[^}]*\}\}|\$[A-Z_]+|%[A-Za-z_]+%|\*+|x{3,}|\.{3,}|ENC\(.*\)"
     r"|(?:your|my)[-_ ]?(?:db[-_ ]?)?(?:password|passwd|pass)|password|passwd|changeme|change[-_]me|placeholder"
-    r"|null|none|true|false|required)$")
+    r"|null|none|true|false|required|postgres|guest|example)$")  # the last three are public image defaults
 # An ALL_CAPS name is a reference to an environment variable, not a value. Case-sensitive on purpose
 # (the placeholder pattern above is case-insensitive and would swallow every short password).
 # It needs an underscore (DB_PASSWORD): a bare all-caps value such as ABCD1234 is a password, not a name.
@@ -101,11 +112,17 @@ ENV_NAME = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$")
 
 SECRET_FILE = re.compile(
     r"(?i)(?:^\.env(?:\..+)?$|\.pem$|\.key$|\.p12$|\.pfx$|\.jks$|\.keystore$|\.p8$|\.ovpn$|^id_(?:rsa|dsa|ecdsa|ed25519)$|"
-    r"^credentials(?:\..+)?\.json$|^service[-_]account.*\.json$|^\.netrc$|^\.npmrc$|^\.pgpass$)"
+    r"^credentials(?:\..+)?\.json$|^service[-_]account.*\.json$|^\.netrc$|^\.npmrc$|^\.pgpass$|^\.envrc$|^\.git-credentials$|"
+    # Named environments only: `process.env` and `app.env` are code, not files.
+    r"^(?:prod|production|dev|development|staging|stage|local|live|docker|secrets?)\.env$)"
 )
+SECRET_PATH = re.compile(r"(?i)(?:^|/)\.aws/credentials$")
+# Names a shell glob such as `.e*` or `id_r?` could expand to.
+GLOB_TARGETS = (".env", ".env.local", ".env.production", ".envrc", ".npmrc", ".netrc", ".pgpass",
+                ".git-credentials", "id_rsa", "id_ed25519", "id_ecdsa", "credentials.json")
 SAFE_ENV = re.compile(r"(?i)\.(?:example|sample|template|dist)$")
 # Config files that are read freely unless they hold a secret (the hook looks inside).
-CONFIG_FILE = re.compile(r"(?i)^(?:application[-\w.]*\.(?:ya?ml|properties)|settings[-\w.]*\.xml|\.zshrc|\.bashrc|\.profile|\.bash_profile|\.zprofile)$")
+CONFIG_FILE = re.compile(r"(?i)^(?:application[-\w.]*\.(?:ya?ml|properties)|secrets?[-\w.]*\.ya?ml|[-\w.]*\.tfvars|settings[-\w.]*\.xml|\.zshrc|\.bashrc|\.profile|\.bash_profile|\.zprofile)$")
 MAX_SCAN_BYTES = 1_000_000
 # Commands that mention a file without being able to show its content. Anything else that names
 # a secret file is blocked: a denylist of readers misses every command nobody thought of.
@@ -125,6 +142,19 @@ def mask(text: str) -> str:
 def is_placeholder(value: str) -> bool:
     v = value.strip().strip("'\"")
     return not v or bool(PLACEHOLDER.match(v)) or bool(ENV_NAME.match(v)) or v.startswith(("$", "${", "<", "{{", "%"))
+
+
+def name_is_secret(name: str) -> bool:
+    return bool(SECRET_NAME.search(name)) and not NOT_SECRET_NAME.search(name)
+
+
+def is_secret_setting(name: str, value: str) -> bool:
+    if not name_is_secret(name) or is_placeholder(value):
+        return False
+    bare = value.strip().strip("'\"")
+    if (NUMBER_SETTING.search(name) and DURATION.match(bare)) or PLACE_SETTING.search(name):
+        return False
+    return not (name.lower() in ("id-token", "secrets") and value.strip().strip("'\"").lower() in WORKFLOW_KEYWORDS)
 
 
 def find_secrets(text: str, path: str = "", command: bool = False) -> list[str]:
@@ -158,7 +188,7 @@ def find_secrets(text: str, path: str = "", command: bool = False) -> list[str]:
     if base.endswith(CONFIG_EXT) or CONFIG_FILE.match(os.path.basename(path)):
         for line in text.splitlines():
             m = KV_LINE.match(line)
-            if m and SECRET_NAME.search(m.group(1)) and not is_placeholder(m.group(2)):
+            if m and is_secret_setting(m.group(1), m.group(2)):
                 found.append("secret value in a config file")
                 break
     if base.endswith(".xml") and any(not is_placeholder(m.group(1)) for m in XML_SECRET.finditer(text)):
@@ -182,8 +212,17 @@ def secret_line(text: str, path: str) -> tuple[str, int] | None:
 
 
 def is_secret_file(path: str) -> bool:
-    base = os.path.basename(path.replace("\\", "/"))
-    return bool(SECRET_FILE.search(base)) and not SAFE_ENV.search(base)
+    normal = path.replace("\\", "/")
+    base = os.path.basename(normal)
+    return bool(SECRET_PATH.search(normal) or SECRET_FILE.search(base)) and not SAFE_ENV.search(base)
+
+
+def glob_may_expand_to_secret(token: str) -> bool:
+    """A shell word such as `.e*` or `id_r?`. It needs two literal characters in front, so that `*`
+    and `.*` in ordinary commands and regular expressions are left alone."""
+    base = token.replace("\\", "/").rsplit("/", 1)[-1]
+    wild = re.search(r"[*?\[]", base)
+    return bool(wild and wild.start() >= 2) and any(fnmatch.fnmatchcase(name, base) for name in GLOB_TARGETS)
 
 
 class TooComplex(Exception):
@@ -453,7 +492,7 @@ def secret_file_tokens(words: list[str]) -> list[str]:
     pieces = []
     for w in words:
         pieces += [p for p in re.split(r"[\s'\"(),=<>:]+", w) if p]
-    return [p for p in pieces if is_secret_file(p)]
+    return [p for p in pieces if is_secret_file(p) or glob_may_expand_to_secret(p)]
 
 
 def effective_command(words: list[str]) -> tuple[str, list[str]]:
@@ -467,10 +506,6 @@ def effective_command(words: list[str]) -> tuple[str, list[str]]:
             continue
         return base, words[i:]
     return "", []
-
-
-def name_is_secret(name: str) -> bool:
-    return bool(SECRET_NAME.search(name))
 
 
 def check_variables(words: list[str], raw_part: str) -> None:
@@ -525,6 +560,61 @@ def repo_selecting(globals_: list[str]) -> list[str]:
     return fwd
 
 
+MAX_SCAN_FILES = 500  # per git call
+SCAN_SECONDS = 8  # the hook itself is cut off at 15
+COMMIT_VALUE_OPTS = {"-m", "-F", "-C", "-c", "-t", "--message", "--file", "--author", "--date", "--template",
+                     "--reuse-message", "--reedit-message", "--fixup", "--squash", "--trailer", "--cleanup"}
+
+
+def block_secret_lines(diff: str, action: str) -> None:
+    added = "\n".join(ln[1:] for ln in diff.splitlines() if ln.startswith("+") and not ln.startswith("+++"))
+    labels = find_secrets(added)
+    if labels:
+        block(labels[0], f"{action} would add something that looks like a secret ({', '.join(labels)}). Remove it, rotate the "
+              "value if it was ever real, and try again.")
+
+
+def check_staging(cwd: str, fwd: list[str], paths: list[str]) -> None:
+    """Scan what `git add` is about to stage: changes to tracked files and whole new files."""
+    top = git(cwd, *fwd, "rev-parse", "--show-toplevel")
+    if not top or top.returncode != 0 or not paths:
+        return
+    deadline = time.monotonic() + SCAN_SECONDS
+    for start in range(0, len(paths), MAX_SCAN_FILES):
+        if time.monotonic() > deadline:
+            audit("scan time limit", "", "not checked")
+            print(json.dumps({"systemMessage": f"secret guard: {len(paths) - start} files in this `git add` were not checked "
+                                               "(time limit). Add them in smaller groups to have them checked."}))
+            return
+        specs = [f":(top,literal){p}" for p in paths[start:start + MAX_SCAN_FILES]]
+        diff = git(cwd, *fwd, "diff", "-U0", "--no-ext-diff", "--no-textconv", "--", *specs)
+        if diff and diff.returncode == 0:
+            block_secret_lines(diff.stdout, "`git add`")
+        new = git(cwd, *fwd, "ls-files", "-z", "--others", "--exclude-standard", "--full-name", "--", *specs)
+        for name in (new.stdout.split("\0") if new and new.returncode == 0 else []):
+            full = os.path.join(top.stdout.strip(), name)
+            if name and os.path.isfile(full) and not os.path.islink(full) and os.path.getsize(full) <= MAX_SCAN_BYTES:
+                labels = find_secrets(open(full, encoding="utf-8", errors="replace").read())
+                if labels:
+                    block(labels[0], f"`git add` would stage {name}, which looks like it holds a secret ({', '.join(labels)}).", name)
+
+
+def commit_paths(rest: list[str]) -> list[str]:
+    """Paths named on `git commit`: their working-tree content is committed without being staged."""
+    paths, i = [], 0
+    while i < len(rest):
+        a = rest[i]
+        if a == "--":
+            return paths + rest[i + 1:]
+        if a.startswith("-"):
+            takes_value = a in COMMIT_VALUE_OPTS or (not a.startswith("--") and a[-1] in "mFCct")
+            i += 2 if takes_value else 1
+            continue
+        paths.append(a)
+        i += 1
+    return paths
+
+
 def check_git(args: list[str], cwd: str) -> None:
     cwd0 = cwd
     sub, rest, cwd, globals_ = git_subcommand(args, cwd)
@@ -559,23 +649,82 @@ def check_git(args: list[str], cwd: str) -> None:
                 risky = [p for p in staged if is_secret_file(p)]
                 if risky:
                     block("secret file", f"`git add` would stage secret files: {', '.join(risky[:5])}. Add them to .gitignore first.")
+                check_staging(cwd0, fwd, staged)
     elif sub == "commit":
         views = [["diff", "--cached", "-U0", "--no-ext-diff", "--no-textconv"]]
         if any(a in ("-a", "--all") or (a.startswith("-") and not a.startswith("--") and "a" in a[1:]) for a in rest):
             views.append(["diff", "-U0", "--no-ext-diff", "--no-textconv"])
+        named = commit_paths(rest)
+        if named:
+            views.append(["diff", "-U0", "--no-ext-diff", "--no-textconv", "HEAD", "--", *named])
         for view in views:
             r = git(cwd0, *fwd, *view)
             if r and r.returncode == 0:
-                added = "\n".join(ln[1:] for ln in r.stdout.splitlines() if ln.startswith("+") and not ln.startswith("+++"))
-                labels = find_secrets(added)
-                if labels:
-                    block(labels[0], f"the commit would add something that looks like a secret ({', '.join(labels)}). Remove it, rotate the "
-                          "value if it was ever real, and commit again.")
+                block_secret_lines(r.stdout, "the commit")
         r = git(cwd0, *fwd, "diff", "--cached", "--name-only")
         if r and r.returncode == 0:
-            staged = [n for n in r.stdout.splitlines() if is_secret_file(n)]
+            staged = [n for n in r.stdout.splitlines() + named if is_secret_file(n)]
             if staged:
                 block("secret file", f"the commit would add secret files: {', '.join(staged[:5])}.")
+
+
+# Quoted text the shell does not execute: single quotes, double quotes without $ or backticks, and
+# the `"$(cat <<'EOF' ... EOF)"` form, whose quoted delimiter makes the body literal.
+HEREDOC_TEXT = r"\"\$\(cat <<-?\s*'(?P<tag>\w+)'\n(?s:.*?)\n[ \t]*(?P=tag)[ \t]*\n[ \t]*\)\""
+QUOTED = r"'[^']*'|\"(?:[^\"$`\\]|\\.)*\""
+START = r"(?:^|[|;&(\n`])\s*"
+MESSAGE_ARG = re.compile(
+    "(?P<keep>" + START + r"(?:git|gh)\b(?:[^;&|\n'\"]|'[^']*'|\"[^\"]*\")*?\s(?:-a?m|--message|--body|--title)[\s=]+)"
+    "(?:" + HEREDOC_TEXT + "|" + QUOTED + ")")
+# The first operand of grep and jq is a pattern, or the value of -e. With -f it is a file, and stays.
+SEARCH_PATTERN = re.compile(
+    "(?P<keep>(?:" + START + r"|\bgit\s+|\bsudo\s+|\bxargs\s+)(?:grep|egrep|fgrep|rg|jq)"
+    r"(?:\s+-(?!-?(?:regexp|file)\b)[A-Za-z0-9=_-]*(?<![ef]))*(?:\s+-[A-Za-z]*e)?\s+)"
+    "(?:" + QUOTED + r"|[^\s;&|<>$`'\"-][^\s;&|<>$`'\"]*)")
+# `echo .env >> .gitignore` lists a name in an ignore file. Any other target could be read back, so it is not exempt.
+# Each word is matched one character or quoted string at a time: a nested `+` would backtrack without end.
+SHELL_WORD = r"(?:" + QUOTED + r"|[^\s;&|<>$`'\"()])+"
+ECHO_TO_FILE = re.compile(
+    "(?P<keep>" + START + r"(?:echo|printf)(?:\s+-[neE]+)?\s+)" + SHELL_WORD + r"(?:[ \t]+" + SHELL_WORD + r")*[ \t]*"
+    r"(?=>>?[ \t]*[^\s;&|<>$`()]*ignore[ \t]*(?:$|\n|&&|\|\||;))")
+COPY = re.compile("(?P<keep>" + START + r"cp(?:\s+-[fipv]+)*\s+(?P<src>[^\s;&|<>$`*?]+)\s+)(?P<dst>[^\s;&|<>$`*?]+)"
+                  r"(?=[ \t]*(?:$|[;&|\n)]))")
+
+
+def outside_quotes(text: str, position: int) -> bool:
+    """False inside a quoted string, where a `| grep` is only text and rewriting after it could
+    swallow the real command that follows the closing quote."""
+    quote, i = "", 0
+    while i < position:
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 1
+        elif quote:
+            quote = "" if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        i += 1
+    return not quote
+
+
+def rewrite(pattern: re.Pattern, command: str, replace) -> str:
+    return pattern.sub(lambda m: replace(m) if outside_quotes(m.string, m.start()) else m.group(0), command)
+
+
+def without_inert_text(command: str) -> str:
+    previous = None
+    while previous != command:  # a command can carry several -m messages
+        previous, command = command, rewrite(MESSAGE_ARG, command, lambda m: m.group("keep") + "TEXT")
+    command = rewrite(SEARCH_PATTERN, command, lambda m: m.group("keep") + "PATTERN")
+    command = rewrite(ECHO_TO_FILE, command, lambda m: m.group("keep") + "TEXT ")
+
+    def copy(m: re.Match) -> str:
+        source, target = m.group("src").strip("'\""), m.group("dst").strip("'\"")
+        if is_secret_file(target) and not is_secret_file(source):  # filling .env from .env.example
+            return m.group("keep") + "DESTINATION"
+        return m.group(0)
+
+    return rewrite(COPY, command, copy)
 
 
 def check_bash(inp: dict, cwd: str) -> None:
@@ -583,6 +732,7 @@ def check_bash(inp: dict, cwd: str) -> None:
     labels = find_secrets(command, command=True)
     if labels:
         block(labels[0], f"the command line contains a secret ({', '.join(labels)}); it would land in the transcript and the shell history.")
+    command = without_inert_text(command)
     # `< .env` reads the file whatever the command is.
     for target in re.findall(r"(?<!<)<(?!<)\s*([^\s|;&<>]+)", command):
         if is_secret_file(target.strip("'\"")):
@@ -590,7 +740,8 @@ def check_bash(inp: dict, cwd: str) -> None:
     # Backstop for nesting the splitter cannot follow (for example $(a $(b)) ): a reader or an
     # interpreter anywhere in the command, next to a secret file name anywhere in it.
     raw_words = re.split(r"[\s'\"(),=<>;&|`$:]+", command)
-    if any(os.path.basename(w) in READERS | INTERPRETERS for w in raw_words) and secret_file_tokens(raw_words):
+    # `.` is left out: it is `source` only as a command, which the loop below sees, and a folder in `find .`.
+    if any(os.path.basename(w) in (READERS - {"."}) | INTERPRETERS for w in raw_words) and secret_file_tokens(raw_words):
         block("secret file", f"{os.path.basename(secret_file_tokens(raw_words)[0])} holds secrets and is not read. "
               "Ask for the variable NAMES, never the values.")
     for part, words in zip(command_parts(command), split_commands(command)):
@@ -602,6 +753,8 @@ def check_bash(inp: dict, cwd: str) -> None:
         head, rest = effective_command(words)
         if head == "git" and len(rest) > 1:
             check_git(rest[1:], cwd)
+        elif head == "find" and not (re.search(r"[|`]|\$\(", command) or {"-exec", "-execdir", "-ok", "-okdir"} & set(rest)):
+            continue  # on its own `find` only lists names
         elif head and head not in NON_READING:
             hits = secret_file_tokens(rest[1:] if rest else words[1:])
             if hits:
