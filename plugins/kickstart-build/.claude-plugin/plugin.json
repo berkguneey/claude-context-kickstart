@@ -1,0 +1,19 @@
+{
+  "name": "kickstart-build",
+  "displayName": "Kickstart Build",
+  "version": "0.3.0",
+  "description": "Add-on for kickstart: plan a spec as vertical slices, build it test-first, or take the free-tier MVP path.",
+  "author": {
+    "name": "Berk Can Güney",
+    "url": "https://github.com/berkguneey"
+  },
+  "homepage": "https://github.com/berkguneey/claude-context-kickstart",
+  "repository": "https://github.com/berkguneey/claude-context-kickstart",
+  "license": "MIT",
+  "keywords": [
+    "plan",
+    "tdd",
+    "mvp",
+    "implementation"
+  ]
+}

@@ -17,8 +17,11 @@ scripts/e2e/scorecard.py "$KICKSTART_E2E_DIR"
   list.
 - `scorecard.py` checks the documents (English, line budgets, no `confirmed` with
   open questions, derived open-question count, research dossiers) and the
-  conversation (receipts, tag, research searches and pages read, number of replies).
+  conversation (receipts, tag, no research unless asked, number of replies).
   WARN is below target, FAIL is a broken promise.
+
+Your own hooks and plugins can steer a run. To leave them out, set
+`KICKSTART_E2E_ARGS="--setting-sources project,local --strict-mcp-config"`.
 
 The plugin under test is this checkout (`--plugin-dir`), so it works before a change
 is merged. It does not test installation from the marketplace.

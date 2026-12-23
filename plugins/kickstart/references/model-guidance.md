@@ -24,13 +24,12 @@ The weights are the author's judgment, not a benchmark.
 
 | Skill | Work | Suggestion when the session model is above Sonnet-class |
 | :- | :- | :- |
-| `discover`, `constraints` | structured Q&A, summarising answers | a Sonnet-class model is enough |
 | `spec`, `adr` | drafting criteria and records from answers | a Sonnet-class model is enough |
 | `claude-md` | mostly mechanical: commands, lint rules | a Sonnet-class model is enough |
-| `architecture`, `plan` | trade-offs, boundaries, risk | say nothing; the user's model fits |
+| `plan` | trade-offs, boundaries, risk | say nothing; the user's model fits |
 | `implement`, `mvp` | slice-by-slice code, tests and constraint checks | say nothing; the user's model fits |
 | `context-sync` | reasoning over diffs against documents | say nothing; the user's model fits |
-| `kickoff` | routing | not applicable |
+| `kickoff` | drafting the context documents | not applicable |
 
 ## When to suggest
 
@@ -48,7 +47,7 @@ One line, at the start of the phase, then carry on without waiting:
 
 > This phase is mostly structured Q&A, so a Sonnet-class model is enough. To use
 > less of your allowance, run `/model sonnet` now; you are on Opus, and `/model
-> opus` takes you back before the architecture phase.
+> opus` takes you back before planning.
 
 Name the model the session is actually on, so the user can return to exactly it.
 Do not ask a question with a picker, do not block on the answer, and never say
@@ -57,7 +56,7 @@ the user "should" switch.
 ## When the phase after a step-down is a heavy one
 
 If the user switched down for a light phase and the next phase is
-`architecture`, `plan` or `context-sync`, say once that the next phase involves
+`plan` or `context-sync`, say once that the next phase involves
 more trade-off reasoning and that switching back to the model they were using is
 their call. Do not suggest any model above the one they were on originally.
 

@@ -1,12 +1,13 @@
 # kickstart
 
-Elicitation-first project kickoff for Claude Code. The plugin interviews the
-developer, then writes a product brief, constraints, architecture, ADRs, feature
-specs, plans and a lean `CLAUDE.md`, one confirmed document at a time. It works
-on empty folders and on existing code, and never overwrites an existing file.
+Short, verified project context for Claude Code. One message shows the exact text of
+`PRODUCT.md`, `CONSTRAINTS.md` and a lean `CLAUDE.md`; you approve once and it is written.
+It works on empty folders and existing code, and never overwrites an existing file.
 
-Start with `/kickstart:kickoff`. The skills are `kickoff`, `discover`,
-`constraints`, `architecture`, `adr`, `spec`, `plan`, `implement`, `claude-md`,
-`context-sync` and `mvp`. Full documentation, install instructions and the example output
-are in the repository README:
+Start with `/kickstart:kickoff`. The skills are `kickoff`, `context-sync`, `spec`, `adr` and
+`claude-md`. Planning and building live in the `kickstart-build` add-on. Full documentation:
 [../../README.md](../../README.md).
+
+```text
+/plugin install kickstart@context-kickstart
+```

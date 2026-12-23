@@ -1,8 +1,8 @@
 {
   "name": "kickstart",
   "displayName": "Kickstart",
-  "version": "0.2.3",
-  "description": "Elicitation-first project kickoff: Claude interviews you, you decide, and it writes product brief, constraints, architecture, ADRs, specs, plans and a lean CLAUDE.md.",
+  "version": "0.3.0",
+  "description": "Short, verified project context: a one-pass kickoff, feature specs, ADRs, a lean CLAUDE.md and drift checks. You approve the exact text before it is written.",
   "author": {
     "name": "Berk Can Güney",
     "url": "https://github.com/berkguneey"

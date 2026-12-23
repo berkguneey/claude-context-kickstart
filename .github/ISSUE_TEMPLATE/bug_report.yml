@@ -6,7 +6,7 @@ body:
     id: skill
     attributes:
       label: Skill
-      options: [kickoff, discover, constraints, architecture, adr, spec, plan, claude-md, context-sync, other]
+      options: [kickoff, context-sync, spec, adr, claude-md, plan, implement, mvp, other]
     validations:
       required: true
   - type: dropdown

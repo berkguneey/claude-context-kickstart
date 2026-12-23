@@ -16,3 +16,6 @@ First measurement, 2026-12-01 (`--runs 1 --ablation none`): 12 of 12 passed, $1.
 case and no no-plugin baseline arm, so it says little about variance. The `implement-slice` case
 was added after that measurement and has not been run yet. If a positive case fails, adjust the skill's description and run again; if a negative case fails, make
 the description more specific.
+
+That measurement predates 0.3.0. Since then `record-mistake` was added, `implement-slice` and
+`mvp-free-tier` moved to `plugins/kickstart-build/evals/`, and nothing has been run again.

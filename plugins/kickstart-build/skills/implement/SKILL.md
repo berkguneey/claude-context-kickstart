@@ -21,61 +21,37 @@ boundaries, accepted ADRs and secret hygiene intact.
 
 ## Interview rules (binding)
 
-1. Ask as little as possible. Propose first: draft answers from the user's words,
-   the repository and the domain research, and let the user correct them. Each
-   skill states its question budget. Ask one topic per turn; related questions
-   may share one picker (at most three).
-2. Prefer `AskUserQuestion`: 2-3 real options plus "Not sure yet". Put your
-   recommendation first, label it "(Recommended)", and give a one-line
-   rationale in its description. Without the tool, ask in plain text with a
-   lettered list.
-3. "Not sure yet" is always valid. Record it under `## Open Questions`. Never
-   present a guess as a decision, and never invent a requirement, number, name
-   or date.
-4. A proposal carries its origin: `(inferred: <path>)` from the repository,
-   `(researched: <url>)` from research, `(default)` from a stack pack. It enters
-   a document only after the user accepts it explicitly (accept, edit or drop);
-   silence is not acceptance.
-5. Before writing any file, show a summary of what goes where and get explicit
-   confirmation. No confirmation, no write.
-6. Never overwrite an existing file. If the target exists, propose a patch and
-   write only what the user approves.
-7. "You choose" (delegation) takes the recommended options but keeps the
-   origin tags, writes `status: draft` and lists each delegated pick under
-   Open Questions. Headless (`-p`) runs ask nothing and write nothing unless
-   the prompt says to write; see the full rules.
-
-Full rules: `${CLAUDE_PLUGIN_ROOT}/references/interview-rules.md`
+1. Propose first. Ask only what no file answers, at most three questions in one reply.
+2. Never invent a requirement, number, name or date. Unknowns go to `## Open Questions`.
+3. Show what will be written and wait for confirmation. No confirmation, no write.
+4. Never overwrite an existing file; propose a patch.
+5. What you assumed stays marked until the user confirms it.
+6. "You choose" takes your recommendations, keeps the marks and writes `status: draft`.
+7. Headless (`-p`) runs ask nothing and write nothing unless the prompt says to write.
 
 ## Presence (binding)
 
-- Begin every message you write under this skill with the tag `kickstart ▸ implement` as inline code (in backticks), then the progress in bold when the total is known, for example **1/3 · Confirm slice**.
-- In pickers, put the progress in the header chip, 12 characters at most, for example `1/3 Confirm`.
-- Talk to the user in the language of their first message in the session; write every document in English (`${CLAUDE_PLUGIN_ROOT}/references/doc-conventions.md`, Language).
-- If you chose this skill from the user's prompt (they did not type its command, and another skill did not start it), first ask one gate question: do you want me to implement the planned slices test-first against the spec, contract and ADRs? If they decline, drop the skill and answer their prompt normally.
-- Receipts (`kickstart ▸ wrote <path>`, line count, open questions) are printed by the plugin's receipt hook after every document write; do not print your own copy. If the user says no receipt lines appear, print them yourself, as inline code with the counts in bold.
-- If the user says stop, skip, or continue normally, stop at once and handle their request.
-
-Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
+- Start every message under this skill with the tag `kickstart ▸ implement` as inline code.
+- Talk in the language of their first message in the session; write every document in English.
+- If you picked this skill yourself (no command typed, no other skill started it), first ask one question: do you want me to implement the next planned slice test-first? On no, answer the prompt normally.
+- A hook prints a receipt line for each document written; do not print your own.
+- If the user says stop or skip, stop at once and say what was not written.
 
 ## Step 0: Load context and check readiness
 
 1. Resolve the plan: use the argument; otherwise list `docs/specs/*.plan.md`
    and ask which one. If none exists, say so and offer `/kickstart:spec` or
-   `/kickstart:plan` first. When resuming a long session, trust the `- [x]`
+   `/kickstart-build:plan` first. When resuming a long session, trust the `- [x]`
    checkboxes in the plan and `git status` over conversation memory.
 2. Read the plan, its linked spec (`plan-for:`), the companion contract
    (`docs/specs/NNN-slug.contract.md`) when present, `CLAUDE.md`,
-   `docs/context/ARCHITECTURE.md`, `docs/context/CONSTRAINTS.md`, the stack
-   pack's `Verify` and `CLAUDE.md conventions` sections
-   (`${CLAUDE_PLUGIN_ROOT}/stacks/<stack>.md`), every ADR referenced by the
-   spec or plan, and the applicable engineering references:
-   `${CLAUDE_PLUGIN_ROOT}/references/code-and-design.md`,
-   `${CLAUDE_PLUGIN_ROOT}/references/security-checklist.md`,
-   `${CLAUDE_PLUGIN_ROOT}/references/performance-basics.md`,
-   `${CLAUDE_PLUGIN_ROOT}/references/concurrency-and-resilience.md` (when
-   concurrency, shared state or outbound I/O apply), and
-   `${CLAUDE_PLUGIN_ROOT}/references/data-modeling.md` (when touching SQL).
+   `docs/context/ARCHITECTURE.md` and `CONSTRAINTS.md` when present, and every ADR
+   the spec or plan names. Load a reference only when the slice touches its topic:
+   - endpoints, auth or untrusted input: `${CLAUDE_PLUGIN_ROOT}/references/security-checklist.md`
+   - SQL tables or migrations: `${CLAUDE_PLUGIN_ROOT}/references/data-modeling.md`
+   - shared state, locks or outbound calls: `${CLAUDE_PLUGIN_ROOT}/references/concurrency-and-resilience.md`
+   - lists, queries or caching: `${CLAUDE_PLUGIN_ROOT}/references/performance-basics.md`
+   - a new module or layer: `${CLAUDE_PLUGIN_ROOT}/references/code-and-design.md`
 3. Check for `blocking` Open Questions in the spec or contract. If any block
    the target slice, list them and ask: resolve first (hand back to
    `kickstart:spec`), implement only unblocked slices, or stop. Recommend
@@ -155,7 +131,7 @@ Work strictly inside the approved slice:
 When the **final slice** of the plan passes, run one compliance audit using
 `${CLAUDE_PLUGIN_ROOT}/references/review-checklist.md` (Critical / Important /
 Minor rubric against every `AC-n`, `docs/specs/NNN-slug.contract.md`, accepted
-ADRs, security, concurrency, performance and stack pack `Spec prompts`). Use a
+ADRs, security, concurrency and performance). Use a
 fresh read-only subagent when available; otherwise run an explicit self-audit
 pass and state that it was a self-audit. Fix every Critical and Important
 finding with a failing test first, make it pass, and re-run the fresh
@@ -203,4 +179,3 @@ Report concisely:
 - Performance basics: `${CLAUDE_PLUGIN_ROOT}/references/performance-basics.md`
 - Relational data modeling: `${CLAUDE_PLUGIN_ROOT}/references/data-modeling.md`
 - Document conventions: `${CLAUDE_PLUGIN_ROOT}/references/doc-conventions.md`
-- Stack packs: `${CLAUDE_PLUGIN_ROOT}/stacks/`

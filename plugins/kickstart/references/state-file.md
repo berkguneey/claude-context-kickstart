@@ -10,7 +10,7 @@ is plain JSON, written only after the user confirmed the related document.
 {
   "version": 2,
   "mode": "brownfield",
-  "stack": "generic",
+  "stack": "base",
   "phases": {
     "discover":     { "status": "done",        "file": "docs/context/PRODUCT.md",      "confirmed": "2026-01-15" },
     "constraints":  { "status": "done",        "file": "docs/context/CONSTRAINTS.md",  "confirmed": "2026-01-15" },
@@ -48,8 +48,8 @@ is plain JSON, written only after the user confirmed the related document.
 - If the file is invalid JSON, do not repair it silently. Show the problem and
   ask whether to rebuild it from the documents.
 - Dates come from `date -u +%F`, never from memory.
-- `open_questions` is derived, never counted by hand: run
-  `grep -h '^- \[ \]' docs/context/*.md | wc -l` and write that number.
+- `open_questions` is derived, never counted by hand: use the Grep tool in count
+  mode for `^- \[ \]` over `docs/context/*.md` and write the sum of the counts.
   `context-sync` recomputes it every run and reports a changed count.
 
 ## Version 2 and migration

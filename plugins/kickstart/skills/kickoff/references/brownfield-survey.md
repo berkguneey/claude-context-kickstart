@@ -40,30 +40,27 @@ is not available, read the modules one after another within the same budget.
 
 | Area | Look at | Feeds |
 | :- | :- | :- |
-| Identity | `README*`, manifest `name`/`description` | discover |
-| Languages and build | manifests, `Makefile`, `package.json` scripts, Gradle/Maven | claude-md, architecture |
-| Entry points | `main`, `Application`, `index`, `src/main`, `cmd/` | architecture |
-| Layout | directory tree, two levels | architecture |
-| Data stores | docker-compose, `application*.yml`, ORM config, migrations folder | architecture, constraints |
-| Messaging | broker config, topic names, event classes, AsyncAPI files | architecture (stack pack) |
-| External APIs | HTTP client configs, OpenAPI files, SDK dependencies | architecture |
-| Delivery | CI files, `Dockerfile`, Helm/Terraform/k8s manifests | constraints |
-| Tests | test directories, framework, how they are run | claude-md |
-| Existing decisions | `docs/adr/`, `docs/decisions/`, ARCHITECTURE files | adr |
-| Activity | `git log --oneline -n 20` | discover (what is being built now) |
+| Identity | `README*`, manifest `name`/`description` | PRODUCT |
+| Languages and build | manifests, `Makefile`, `package.json` scripts, Gradle/Maven | CLAUDE.md |
+| Entry points | `main`, `Application`, `index`, `src/main`, `cmd/` | ADRs, ARCHITECTURE |
+| Layout | directory tree, two levels | ADRs, ARCHITECTURE |
+| Data stores | docker-compose, `application*.yml`, ORM config, migrations folder | CONSTRAINTS |
+| Messaging | broker config, topic names, event classes, AsyncAPI files | ADRs, drift |
+| External APIs | HTTP client configs, OpenAPI files, SDK dependencies | ADRs, ARCHITECTURE |
+| Delivery | CI files, `Dockerfile`, Helm/Terraform/k8s manifests | CONSTRAINTS |
+| Tests | test directories, framework, how they are run | CLAUDE.md |
+| Existing decisions | `docs/adr/`, `docs/decisions/`, ARCHITECTURE files | ADRs |
+| Activity | `git log --oneline -n 20` | PRODUCT (what is being built now) |
 
 ## Output of the survey
 
-Present at most 12 top-level bullets and at most 5 per module, each with its evidence:
+At most eight assumptions, each with its evidence and what goes wrong if it is
+false (Step 3 of the skill). The full notes, at most five per module, go to
+`docs/context/.survey.json` with the first write:
 
 ```text
-- Java 21 / Spring Boot 3.3 service (inferred: pom.xml)
-- Publishes to Kafka topics orders.* (inferred: src/main/resources/application.yml)
 - Tests run with `mvn verify` (inferred: .github/workflows/ci.yml, unverified)
 ```
-
-Then ask the user which bullets are wrong. Everything the user does not
-correct stays marked `(inferred: ...)` until a phase confirms it.
 
 ## Not knowable from code
 

@@ -22,55 +22,27 @@ of git, and, if the user chooses, builds it.
 
 ## Interview rules (binding)
 
-1. Ask as little as possible. Propose first: draft answers from the user's words,
-   the repository and the domain research, and let the user correct them. Each
-   skill states its question budget. Ask one topic per turn; related questions
-   may share one picker (at most three).
-2. Prefer `AskUserQuestion`: 2-3 real options plus "Not sure yet". Put your
-   recommendation first, label it "(Recommended)", and give a one-line
-   rationale in its description. Without the tool, ask in plain text with a
-   lettered list.
-3. "Not sure yet" is always valid. Record it under `## Open Questions`. Never
-   present a guess as a decision, and never invent a requirement, number, name
-   or date.
-4. A proposal carries its origin: `(inferred: <path>)` from the repository,
-   `(researched: <url>)` from research, `(default)` from a stack pack. It enters
-   a document only after the user accepts it explicitly (accept, edit or drop);
-   silence is not acceptance.
-5. Before writing any file, show a summary of what goes where and get explicit
-   confirmation. No confirmation, no write.
-6. Never overwrite an existing file. If the target exists, propose a patch and
-   write only what the user approves.
-7. "You choose" (delegation) takes the recommended options but keeps the
-   origin tags, writes `status: draft` and lists each delegated pick under
-   Open Questions. Headless (`-p`) runs ask nothing and write nothing unless
-   the prompt says to write; see the full rules.
-
-Full rules: `${CLAUDE_PLUGIN_ROOT}/references/interview-rules.md`
-
-Model hint (suggest only, never switch): `${CLAUDE_PLUGIN_ROOT}/references/model-guidance.md`
+1. Propose first. Ask only what no file answers, at most three questions in one reply.
+2. Never invent a requirement, number, name or date. Unknowns go to `## Open Questions`.
+3. Show what will be written and wait for confirmation. No confirmation, no write.
+4. Never overwrite an existing file; propose a patch.
+5. What you assumed stays marked until the user confirms it.
+6. "You choose" takes your recommendations, keeps the marks and writes `status: draft`.
+7. Headless (`-p`) runs ask nothing and write nothing unless the prompt says to write.
 
 ## Presence (binding)
 
-- Begin every message you write under this skill with the tag `kickstart ▸ mvp` as inline code (in backticks), then the progress in bold when the total is known, for example **2/3 · Review draft**.
-- In pickers, put the progress in the header chip, 12 characters at most, for example `2/3 Review`.
-- Talk to the user in the language of their first message in the session; write every document in English (`${CLAUDE_PLUGIN_ROOT}/references/doc-conventions.md`, Language).
-- If you chose this skill from the user's prompt (they did not type its command, and `kickoff` did not start this phase), first ask one gate question: do you want me to plan (and, if you say so, build) a fast MVP on free-tier services? If they decline, drop the skill and answer their prompt normally.
-- Receipts (`kickstart ▸ wrote <path>`, line count, open questions) are printed by the plugin's receipt hook after every write; do not print your own copy. If the user says no receipt lines appear, print them yourself, as inline code with the counts in bold.
-- If the user says stop, skip, or continue normally, stop at once and handle their request.
-
-Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
+- Start every message under this skill with the tag `kickstart ▸ mvp` as inline code.
+- Talk in the language of their first message in the session; write every document in English.
+- If you picked this skill yourself (no command typed, no other skill started it), first ask one question: do you want me to plan, and if you say so build, a fast MVP on free-tier services? On no, answer the prompt normally.
+- A hook prints a receipt line for each document written; do not print your own.
+- If the user says stop or skip, stop at once and say what was not written.
 
 ## When it runs
 
-- `kickoff` offers it as the last step ("Fast MVP: build now") and recommends it when the
-  prompt or the intake signals an MVP, a startup, a prototype, "free tier", "fast and
-  cheap", or names Supabase, Vercel, Netlify, Cloudflare, Firebase, Neon, Upstash, Render or
-  Railway.
-- The user can also type `/kickstart:mvp`, or ask for it in their own words.
-- It needs the spec material that `kickoff` collects (product, constraints, architecture
-  with the free-tier stack pack). If `docs/context/` does not exist, run
-  `kickstart:kickoff` first; it routes MVP signals to the free-tier pack and returns here.
+- The user types `/kickstart-build:mvp`, or asks for a fast MVP in their own words.
+- It needs `docs/context/` from the core plugin. If that is missing, run `kickstart:kickoff`
+  first and return here. If the core plugin is not installed, say so and stop.
 
 Modes: **plan** (default) produces the lean spec, plan and launch checklist; **build** also
 writes the code. The user chooses build ("just write the code", "build it", or the
@@ -81,7 +53,7 @@ closing picker). Neither mode ever commits or pushes.
 Before any file or code, follow `${CLAUDE_PLUGIN_ROOT}/references/secrets-safety.md`: make
 sure `.gitignore` covers the secret files, write `.env.example` by variable name from
 `${CLAUDE_PLUGIN_ROOT}/templates/env.example`, and never ask for a value in chat. This is
-part of the `Will write:` list in the message below, so one reply confirms it.
+part of the message below, so one reply confirms it.
 
 ## Step 1: Read the current free-tier terms
 
@@ -120,9 +92,10 @@ user edits.
    server-side validation), performance (indexes behind every policy and filter, pagination,
    caching, region, connection approach), and cost safety (alerts, caps, what happens at each
    limit).
-4. `Will write:` the lean `docs/specs/001-mvp.md` and `docs/specs/001-mvp.plan.md` (use
+4. **The exact text** of the lean `docs/specs/001-mvp.md` and `docs/specs/001-mvp.plan.md` (use
    `${CLAUDE_PLUGIN_ROOT}/templates/SPEC.md` and `PLAN.md`; the plan's last slice is the
-   launch checklist), the free-tier dossier, `.gitignore` additions and `.env.example`.
+   launch checklist), of the `.gitignore` additions and `.env.example`, and a short summary
+   of the free-tier dossier.
 5. At most three questions: what must the first user do end to end; will paying customers
    use it from the start (this decides whether free plans are allowed); which data is
    personal or sensitive. Each with a recommendation where one exists and "Not sure yet".

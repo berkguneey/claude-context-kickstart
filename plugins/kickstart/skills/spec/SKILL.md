@@ -16,46 +16,25 @@ the feature adds or changes HTTP endpoints or relational tables). Templates:
 `${CLAUDE_PLUGIN_ROOT}/templates/SPEC.md` and
 `${CLAUDE_PLUGIN_ROOT}/templates/CONTRACT.md`.
 
+Model hint (suggest only, never switch): `${CLAUDE_PLUGIN_ROOT}/references/model-guidance.md`
+
 ## Interview rules (binding)
 
-1. Ask as little as possible. Propose first: draft answers from the user's words,
-   the repository and the domain research, and let the user correct them. Each
-   skill states its question budget. Ask one topic per turn; related questions
-   may share one picker (at most three).
-2. Prefer `AskUserQuestion`: 2-3 real options plus "Not sure yet". Put your
-   recommendation first, label it "(Recommended)", and give a one-line
-   rationale in its description. Without the tool, ask in plain text with a
-   lettered list.
-3. "Not sure yet" is always valid. Record it under `## Open Questions`. Never
-   present a guess as a decision, and never invent a requirement, number, name
-   or date.
-4. A proposal carries its origin: `(inferred: <path>)` from the repository,
-   `(researched: <url>)` from research, `(default)` from a stack pack. It enters
-   a document only after the user accepts it explicitly (accept, edit or drop);
-   silence is not acceptance.
-5. Before writing any file, show a summary of what goes where and get explicit
-   confirmation. No confirmation, no write.
-6. Never overwrite an existing file. If the target exists, propose a patch and
-   write only what the user approves.
-7. "You choose" (delegation) takes the recommended options but keeps the
-   origin tags, writes `status: draft` and lists each delegated pick under
-   Open Questions. Headless (`-p`) runs ask nothing and write nothing unless
-   the prompt says to write; see the full rules.
-
-Full rules: `${CLAUDE_PLUGIN_ROOT}/references/interview-rules.md`
-
-Model hint (suggest only, never switch): `${CLAUDE_PLUGIN_ROOT}/references/model-guidance.md`
+1. Propose first. Ask only what no file answers, at most three questions in one reply.
+2. Never invent a requirement, number, name or date. Unknowns go to `## Open Questions`.
+3. Show what will be written and wait for confirmation. No confirmation, no write.
+4. Never overwrite an existing file; propose a patch.
+5. What you assumed stays marked until the user confirms it.
+6. "You choose" takes your recommendations, keeps the marks and writes `status: draft`.
+7. Headless (`-p`) runs ask nothing and write nothing unless the prompt says to write.
 
 ## Presence (binding)
 
-- Begin every message you write under this skill with the tag `kickstart ▸ spec` as inline code (in backticks), then the progress in bold when the total is known, for example **2/3 · Review draft**.
-- In pickers, put the progress in the header chip, 12 characters at most, for example `2/3 Review`.
-- Talk to the user in the language of their first message in the session; write every document in English (`${CLAUDE_PLUGIN_ROOT}/references/doc-conventions.md`, Language).
-- If you chose this skill from the user's prompt (they did not type its command, and `kickoff` did not start this phase), first ask one gate question: do you want me to run a short interview to write a feature spec? If they decline, drop the skill and answer their prompt normally.
-- Receipts (`kickstart ▸ wrote <path>`, line count, open questions) are printed by the plugin's receipt hook after every write; do not print your own copy. If the user says no receipt lines appear, print them yourself, as inline code with the counts in bold.
-- If the user says stop, skip, or continue normally, stop at once and handle their request.
-
-Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
+- Start every message under this skill with the tag `kickstart ▸ spec` as inline code.
+- Talk in the language of their first message in the session; write every document in English.
+- If you picked this skill yourself (no command typed, no other skill started it), first ask one question: do you want me to run a short interview and write a feature spec? On no, answer the prompt normally.
+- A hook prints a receipt line for each document written; do not print your own.
+- If the user says stop or skip, stop at once and say what was not written.
 
 ## Before you ask anything
 
@@ -90,8 +69,13 @@ Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
    `SPEC.md` stays within 150 lines. Use the domain brief and the stack
    pack's `Spec prompts`, plus the edge cases the dossier shows other products handle. Tag items that did not come from the user with their
    origin (`(inferred: ...)`, `(researched: ...)`, `(default)`); show criteria as a numbered list.
-3. **Review and write, in one message** (`${CLAUDE_PLUGIN_ROOT}/references/review-and-write.md`): the draft; `Will write:
-   docs/specs/NNN-slug.md (about N lines, status: draft)` plus `docs/specs/NNN-slug.contract.md (about M lines, status: draft)` when applicable; at most three questions
+   Before asking anything, check the draft for gaps in: scope and non-goals, data
+   and identity, states and errors, permissions, limits and volume, external
+   dependencies, and how each criterion is verified. Rank the gaps by what a wrong
+   guess would cost and ask only the top ones.
+3. **Review and write, in one message** (`${CLAUDE_PLUGIN_ROOT}/references/review-and-write.md`): the exact text of
+   `docs/specs/NNN-slug.md` under its path, and of `docs/specs/NNN-slug.contract.md`
+   when applicable; at most three questions
    for gaps nobody else can fill (unanswered items become Open Questions, `blocking`
    when a criterion cannot be written or tested without them); one picker: Write it
    (Recommended) / Edit some / Drop some / Stop here.
@@ -111,7 +95,8 @@ After the "write" reply, without asking again:
    user says so and no blocking question remains). Set `date` from `date -u +%F`.
    When a companion contract was confirmed, create `docs/specs/NNN-slug.contract.md`
    with `contract-for: docs/specs/NNN-slug.md` (within 200 lines) in the same step.
-3. Offer the next step: `/kickstart:plan docs/specs/NNN-slug.md`.
+3. Offer the next step: `/kickstart-build:plan docs/specs/NNN-slug.md` when that
+   add-on is installed, otherwise plan mode with the spec as input.
    If the spec has Open Questions that block criteria, say which, and recommend
    resolving them first.
 

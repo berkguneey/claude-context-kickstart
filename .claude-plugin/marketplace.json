@@ -1,6 +1,6 @@
 {
   "name": "context-kickstart",
-  "description": "Interview-driven project context for Claude Code, plus an optional set of book-derived engineering rule skills.",
+  "description": "Short, verified project context for Claude Code, with an optional build add-on and book-derived engineering rules.",
   "owner": {
     "name": "Berk Can Güney",
     "url": "https://github.com/berkguneey"
@@ -9,9 +9,16 @@
     {
       "name": "kickstart",
       "source": "./plugins/kickstart",
-      "description": "Guided kickoff interviews that turn a new or existing project into durable, reviewable context docs.",
+      "description": "One-pass kickoff that turns a new or existing project into short, verified context docs, and keeps them in step with the code.",
       "category": "productivity",
       "tags": ["planning", "adr", "specs", "claude-md", "onboarding"]
+    },
+    {
+      "name": "kickstart-build",
+      "source": "./plugins/kickstart-build",
+      "description": "Add-on for kickstart: vertical-slice plans, test-first implementation and a free-tier MVP path.",
+      "category": "development",
+      "tags": ["plan", "tdd", "mvp"]
     },
     {
       "name": "engineering-rules",

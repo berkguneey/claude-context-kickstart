@@ -200,5 +200,78 @@ class SpecContract(unittest.TestCase):
         self.assertTrue(any("200-line" in e for e in found), found)
 
 
+def plugin(root: Path, name: str, files: dict[str, str]) -> Path:
+    base = root / "plugins" / name
+    for rel_path, text in files.items():
+        target = base / rel_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+    return base
+
+
+def skill(name: str, rules: str = "1. Ask little.", phrase: str = "do it", description: str = "d") -> str:
+    return (f"---\nname: {name}\ndescription: {description}\n---\n\n## Interview rules (binding)\n\n{rules}\n\n"
+            f"## Presence (binding)\n\n- Tag `kickstart \u25b8 {name}`.\n- Do you want me to {phrase}?\n\n## Next\n\nBody.\n")
+
+
+class Plugins(unittest.TestCase):
+    def setUp(self):
+        self.mod = load()
+        self.root = Path(tempfile.mkdtemp(prefix="validate-plugins-")).resolve()
+        self.mod.ROOT = self.root
+        self.mod.errors.clear()
+
+    def test_shared_copy_must_be_identical(self):
+        a = plugin(self.root, "a", {"references/x.md": "one\n", "references/only.md": "a\n"})
+        b = plugin(self.root, "b", {"references/x.md": "two\n"})
+        self.mod.check_shared_copies([a, b])
+        self.assertEqual(len(self.mod.errors), 1)
+        self.assertIn("references/x.md", self.mod.errors[0])
+
+    def test_identical_copy_passes(self):
+        a = plugin(self.root, "a", {"stacks/x.md": "same\n"})
+        b = plugin(self.root, "b", {"stacks/x.md": "same\n"})
+        self.mod.check_shared_copies([a, b])
+        self.assertEqual(self.mod.errors, [])
+
+    def test_rule_blocks_may_differ_only_in_name_and_gate_phrase(self):
+        a = plugin(self.root, "a", {"skills/one/SKILL.md": skill("one", phrase="write docs"),
+                                    "skills/two/SKILL.md": skill("two", phrase="plan it")})
+        self.mod.check_rule_blocks([a])
+        self.assertEqual(self.mod.errors, [])
+
+    def test_changed_rule_block_fails(self):
+        a = plugin(self.root, "a", {"skills/one/SKILL.md": skill("one")})
+        b = plugin(self.root, "b", {"skills/two/SKILL.md": skill("two", rules="1. Ask a lot.")})
+        self.mod.check_rule_blocks([a, b])
+        self.assertEqual(len(self.mod.errors), 1)
+        self.assertIn("two", self.mod.errors[0])
+
+    def test_unknown_skill_reference_fails(self):
+        a = plugin(self.root, "kickstart", {"skills/one/SKILL.md": skill("one")})
+        doc = self.root / "README.md"
+        doc.write_text("Run /kickstart:one, then `kickstart:gone` and /kickstart-build:one.\n")
+        self.mod.check_skill_references([a], [doc])
+        self.assertEqual(sorted(e.split("'")[1] for e in self.mod.errors), ["kickstart-build:one", "kickstart:gone"])
+
+    def test_history_may_name_removed_skills(self):
+        a = plugin(self.root, "kickstart", {"skills/one/SKILL.md": skill("one")})
+        old = self.root / "docs" / "adr" / "0001-a.md"
+        old.parent.mkdir(parents=True)
+        old.write_text("/kickstart:gone\n")
+        self.mod.check_skill_references([a], [old])
+        self.assertEqual(self.mod.errors, [])
+
+    def test_kickoff_load_over_budget_fails(self):
+        a = plugin(self.root, "kickstart", {"skills/kickoff/SKILL.md": "x" * 36000})
+        self.mod.check_budgets([a])
+        self.assertIn("kickoff", self.mod.errors[0])
+
+    def test_descriptions_over_budget_fail(self):
+        a = plugin(self.root, "kickstart", {"skills/one/SKILL.md": skill("one", description="d" * 2100)})
+        self.mod.check_budgets([a])
+        self.assertIn("descriptions", self.mod.errors[0])
+
+
 if __name__ == "__main__":
     unittest.main()

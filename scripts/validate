@@ -282,7 +282,7 @@ def check_skills(plugin_dirs: list[Path]) -> None:
                 err(skill, f"{n} lines; limit is 500")
             if RULES_HEADING not in text:
                 err(skill, f"missing '{RULES_HEADING}' section; every skill embeds the interview rules")
-            if sdir.name in ("discover", "constraints", "architecture", "spec", "plan", "claude-md", "adr", "mvp") and "review-and-write.md" not in text:
+            if sdir.name in ("spec", "plan", "claude-md", "adr", "mvp") and "review-and-write.md" not in text:
                 err(skill, "must follow references/review-and-write.md (one reply per phase)")
             if "language of their first message" not in text:
                 err(skill, "missing the language bullet in the Presence section (documents English, conversation in the user's language)")
@@ -310,6 +310,84 @@ def check_stacks(plugin_dirs: list[Path]) -> None:
             for sec in required:
                 if not re.search(rf"^## {re.escape(sec)}\s*$", text, re.M):
                     err(f, f"stack pack is missing section '## {sec}'")
+
+
+# --------------------------------------------------------------------------
+# Two plugins: copies, rule blocks, skill names, size budgets (ADR 0020)
+# --------------------------------------------------------------------------
+
+SHARED_DIRS = ("references", "stacks", "templates")
+# Characters, at roughly 2.9 per token by Claude Code's own estimate: about 12k tokens for what a
+# kickoff reads, and 600 always-on tokens for the core plugin's skill descriptions.
+KICKOFF_BUDGET = 35_000
+DESCRIPTION_BUDGET = 2_000
+CORE_PLUGIN = "kickstart"
+SKILL_REF_RE = re.compile(r"(?<![\w-])(kickstart(?:-build)?):([a-z][a-z-]*)")
+
+
+def skill_files(pdir: Path) -> list[Path]:
+    return sorted((pdir / "skills").glob("*/SKILL.md"))
+
+
+def check_shared_copies(plugin_dirs: list[Path]) -> None:
+    """A plugin can only read its own install cache, so shared files are copies. Keep them equal."""
+    seen: dict[str, Path] = {}
+    for pdir in plugin_dirs:
+        for sub_dir in SHARED_DIRS:
+            for f in sorted((pdir / sub_dir).glob("*.md")) + sorted((pdir / sub_dir).glob("env.example")):
+                key = f"{sub_dir}/{f.name}"
+                if key not in seen:
+                    seen[key] = f
+                elif read(seen[key]) != read(f):
+                    err(f, f"{key} differs from the copy in {rel(seen[key])}; change both together")
+
+
+def section(text: str, heading: str) -> str:
+    m = re.search(rf"^{re.escape(heading)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return m.group(1).strip() if m else ""
+
+
+def check_rule_blocks(plugin_dirs: list[Path]) -> None:
+    """Every skill carries the same two blocks, apart from its own name and gate question."""
+    first: dict[str, str] = {}
+    for pdir in plugin_dirs:
+        for f in skill_files(pdir):
+            text = read(f)
+            for heading in (RULES_HEADING, PRESENCE_HEADING):
+                body = section(text, heading).replace(f"\u25b8 {f.parent.name}", "\u25b8 SKILL")
+                body = re.sub(r"(?i)(do you want me to )[^?]*\?", r"\1PHRASE?", body)
+                if body != first.setdefault(heading, body):
+                    err(f, f"'{heading}' of skill '{f.parent.name}' differs from the other skills")
+
+
+def check_skill_references(plugin_dirs: list[Path], files: list[Path]) -> None:
+    """A renamed or removed skill must not stay named in anything a user or a model reads now."""
+    known = {f"{pdir.name}:{f.parent.name}" for pdir in plugin_dirs for f in skill_files(pdir)}
+    for p in files:
+        parts = p.relative_to(ROOT).parts
+        if p.name == "CHANGELOG.md" or parts[:2] in (("docs", "adr"), ("docs", "plans")) or "results" in parts:
+            continue  # history names what existed at the time
+        for plugin_name, skill_name in sorted(set(SKILL_REF_RE.findall(read(p)))):
+            if f"{plugin_name}:{skill_name}" not in known:
+                err(p, f"refers to '{plugin_name}:{skill_name}', which is not a skill here")
+
+
+def check_budgets(plugin_dirs: list[Path]) -> None:
+    for pdir in plugin_dirs:
+        if pdir.name != CORE_PLUGIN:
+            continue
+        loaded = [pdir / "skills/kickoff/SKILL.md", pdir / "skills/kickoff/references/documents.md",
+                  *(pdir / "templates" / n for n in ("PRODUCT.md", "CONSTRAINTS.md", "CLAUDE.template.md", "ADR.md"))]
+        size = sum(len(read(f)) for f in loaded if f.is_file())
+        size += max((len(read(f)) for f in (pdir / "stacks").glob("*.md")), default=0)
+        if size > KICKOFF_BUDGET:
+            err(pdir / "skills/kickoff", f"kickoff reads {size} characters; the budget is {KICKOFF_BUDGET}")
+        described = 0
+        for f in skill_files(pdir):
+            fm = parse_front_matter(split_front_matter(read(f))[0] or "")
+            described += len(str(fm.get("description", ""))) + len(str(fm.get("when_to_use", "")))
+        if described > DESCRIPTION_BUDGET:
+            err(pdir, f"skill descriptions are {described} characters; the budget is {DESCRIPTION_BUDGET}")
 
 
 # --------------------------------------------------------------------------
@@ -727,7 +805,7 @@ def run_cli() -> None:
     if not claude:
         warn("scripts/validate", "--cli requested but `claude` is not on PATH; skipped")
         return
-    for target in (".", "plugins/kickstart"):
+    for target in (".", "plugins/kickstart", "plugins/kickstart-build"):
         proc = subprocess.run(
             [claude, "plugin", "validate", target, "--strict"],
             cwd=ROOT, capture_output=True, text=True,
@@ -742,6 +820,10 @@ def main() -> int:
     plugin_dirs = check_manifests()
     check_skills(plugin_dirs)
     check_stacks(plugin_dirs)
+    check_shared_copies(plugin_dirs)
+    check_rule_blocks(plugin_dirs)
+    check_skill_references(plugin_dirs, MD_FILES)
+    check_budgets(plugin_dirs)
     check_evals(plugin_dirs)
     check_changelog_version(plugin_dirs)
     check_links(plugin_dirs)

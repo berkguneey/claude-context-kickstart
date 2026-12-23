@@ -83,5 +83,5 @@ NFR-1 (placement latency), NFR-2 (event delay), NFR-3 (no lost orders).
 
 ## Open Questions
 
-- [ ] Behaviour when the Catalog is down: reject, or accept and validate later? blocking (raised in spec, 2026-03-16)
+- [ ] Behaviour when the Catalog is down: reject, or accept and validate later? non-blocking (raised in spec, 2026-03-16)
 - [ ] Maximum number of lines per order non-blocking (raised in spec, 2026-03-16)

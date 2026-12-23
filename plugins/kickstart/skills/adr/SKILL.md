@@ -13,46 +13,25 @@ allowed-tools:
 
 Maintains `docs/adr/`. Template: `${CLAUDE_PLUGIN_ROOT}/templates/ADR.md`.
 
+Model hint (suggest only, never switch): `${CLAUDE_PLUGIN_ROOT}/references/model-guidance.md`
+
 ## Interview rules (binding)
 
-1. Ask as little as possible. Propose first: draft answers from the user's words,
-   the repository and the domain research, and let the user correct them. Each
-   skill states its question budget. Ask one topic per turn; related questions
-   may share one picker (at most three).
-2. Prefer `AskUserQuestion`: 2-3 real options plus "Not sure yet". Put your
-   recommendation first, label it "(Recommended)", and give a one-line
-   rationale in its description. Without the tool, ask in plain text with a
-   lettered list.
-3. "Not sure yet" is always valid. Record it under `## Open Questions`. Never
-   present a guess as a decision, and never invent a requirement, number, name
-   or date.
-4. A proposal carries its origin: `(inferred: <path>)` from the repository,
-   `(researched: <url>)` from research, `(default)` from a stack pack. It enters
-   a document only after the user accepts it explicitly (accept, edit or drop);
-   silence is not acceptance.
-5. Before writing any file, show a summary of what goes where and get explicit
-   confirmation. No confirmation, no write.
-6. Never overwrite an existing file. If the target exists, propose a patch and
-   write only what the user approves.
-7. "You choose" (delegation) takes the recommended options but keeps the
-   origin tags, writes `status: draft` and lists each delegated pick under
-   Open Questions. Headless (`-p`) runs ask nothing and write nothing unless
-   the prompt says to write; see the full rules.
-
-Full rules: `${CLAUDE_PLUGIN_ROOT}/references/interview-rules.md`
-
-Model hint (suggest only, never switch): `${CLAUDE_PLUGIN_ROOT}/references/model-guidance.md`
+1. Propose first. Ask only what no file answers, at most three questions in one reply.
+2. Never invent a requirement, number, name or date. Unknowns go to `## Open Questions`.
+3. Show what will be written and wait for confirmation. No confirmation, no write.
+4. Never overwrite an existing file; propose a patch.
+5. What you assumed stays marked until the user confirms it.
+6. "You choose" takes your recommendations, keeps the marks and writes `status: draft`.
+7. Headless (`-p`) runs ask nothing and write nothing unless the prompt says to write.
 
 ## Presence (binding)
 
-- Begin every message you write under this skill with the tag `kickstart ▸ adr` as inline code (in backticks), then the progress in bold when the total is known, for example **2/3 · Review draft**.
-- In pickers, put the progress in the header chip, 12 characters at most, for example `2/3 Review`.
-- Talk to the user in the language of their first message in the session; write every document in English (`${CLAUDE_PLUGIN_ROOT}/references/doc-conventions.md`, Language).
-- If you chose this skill from the user's prompt (they did not type its command, and `kickoff` did not start this phase), first ask one gate question: do you want me to record this decision as an ADR? If they decline, drop the skill and answer their prompt normally.
-- Receipts (`kickstart ▸ wrote <path>`, line count, open questions) are printed by the plugin's receipt hook after every write; do not print your own copy. If the user says no receipt lines appear, print them yourself, as inline code with the counts in bold.
-- If the user says stop, skip, or continue normally, stop at once and handle their request.
-
-Details: `${CLAUDE_PLUGIN_ROOT}/references/presence.md`
+- Start every message under this skill with the tag `kickstart ▸ adr` as inline code.
+- Talk in the language of their first message in the session; write every document in English.
+- If you picked this skill yourself (no command typed, no other skill started it), first ask one question: do you want me to record this decision as an ADR? On no, answer the prompt normally.
+- A hook prints a receipt line for each document written; do not print your own.
+- If the user says stop or skip, stop at once and say what was not written.
 
 ## The immutability rule
 
@@ -86,17 +65,16 @@ accepted.
    `accepted` if decided, `proposed` if still being discussed.
 4. If the user cannot choose, write the ADR as `proposed` and record the
    missing information as Open Questions. Do not pick for them.
-5. **Review and write, in one message** (`${CLAUDE_PLUGIN_ROOT}/references/review-and-write.md`): the draft of the record;
-   `Will write: docs/adr/NNNN-kebab-title.md (about N lines, status: ...)` and the
-   README line; at most one question (usually the deciding reason); one picker: Write
+5. **Review and write, in one message** (`${CLAUDE_PLUGIN_ROOT}/references/review-and-write.md`): the exact text of the record
+   under `docs/adr/NNNN-kebab-title.md` and the README line; at most one question (usually the deciding reason); one picker: Write
    it (Recommended) / Edit some / Stop here. On "write", create the file, append one
    line to `docs/adr/README.md` (create it with a one-line heading if absent), and
    finish (the receipt hook reports the write).
 
 ### Batch mode (several decisions at once)
 
-Used when `architecture` or `kickoff` hands over a list of decisions that the user
-has already seen as one table and confirmed with a single "write all". There is no
+Used when `kickoff` hands over decisions whose exact text the user has already seen
+and approved with a single "write". There is no
 per-ADR confirmation and no new questions.
 
 1. Number the records in order from the next free `NNNN`.

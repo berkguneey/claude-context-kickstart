@@ -9,12 +9,11 @@ are examples of the shape, not advice.
 
 | Path | Produced by |
 | :- | :- |
-| `docs/context/PRODUCT.md` | `/kickstart:discover` |
-| `docs/context/CONSTRAINTS.md` | `/kickstart:constraints` |
-| `docs/context/ARCHITECTURE.md` | `/kickstart:architecture` (stack pack `event-driven`) |
+| `docs/context/PRODUCT.md`, `CONSTRAINTS.md` | `/kickstart:kickoff` |
+| `docs/context/ARCHITECTURE.md` | `/kickstart:kickoff architecture` (stack pack `event-driven`) |
 | `docs/context/.kickstart.json` | `/kickstart:kickoff` state file |
 | `docs/adr/0001` to `0006` | `/kickstart:adr`, including one supersession (0003 replaced by 0006) |
-| `docs/specs/001-place-order.md` and `.plan.md` | `/kickstart:spec`, `/kickstart:plan` |
+| `docs/specs/001-place-order.md` and `.plan.md` | `/kickstart:spec`, `/kickstart-build:plan` |
 | `docs/asyncapi/order-service.yaml` | contract named in ADR 0005 |
 | `CLAUDE.md` | `/kickstart:claude-md` |
 | `context-sync-report.md` | what `/kickstart:context-sync` prints |

@@ -1,5 +1,7 @@
 # {{Project name}}
 
+<!-- Verified {{YYYY-MM-DD}} against {{commit}}. -->
+
 {{Two or three lines: what this is, in the user's words.}}
 
 @docs/context/PRODUCT.md

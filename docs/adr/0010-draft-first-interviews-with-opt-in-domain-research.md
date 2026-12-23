@@ -1,7 +1,8 @@
 ---
-status: proposed
+status: superseded by ADR-0020
 date: 2026-11-30
 deciders: author, pending maintainer review
+superseded-by: ADR-0020
 ---
 
 # 0010. Draft-first interviews with opt-in domain research
@@ -56,5 +57,4 @@ pre-approved. Refines ADR 0001; its no-guessing and confirm-first drivers hold.
 ## Links
 
 - `plugins/kickstart/references/interview-rules.md`, `domain-research.md`
-
 Amended 2026-12-01 (still proposed): research is on by default and thorough.

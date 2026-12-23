@@ -34,13 +34,12 @@ context that is long, wrong in places, and silently out of date.
 
 ## First-release scope
 
-- Eleven skills: kickoff, discover, constraints, architecture, adr, spec, plan,
-  implement, claude-md, context-sync, mvp.
+- Core plugin `kickstart`: `kickoff`, `context-sync`, `spec`, `adr`, `claude-md`.
+- Add-on `kickstart-build`: `plan`, `implement`, `mvp` (ADR 0020).
 - Stack packs: five archetypes (backend-rest-sql, event-driven, frontend-web,
-  mobile-app, fullstack-mvp) plus internal `base` fallback and shared SQL
-  `data-modeling.md` reference.
+  mobile-app, fullstack-mvp) plus internal `base` fallback.
 - Greenfield and brownfield modes, plus local secret-guard and receipt hooks.
-- Distribution as a Claude Code plugin through a GitHub marketplace.
+- Distribution as Claude Code plugins through a GitHub marketplace.
 
 ## Non-goals
 

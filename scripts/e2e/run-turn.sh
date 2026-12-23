@@ -14,11 +14,13 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN="${KICKSTART_E2E_PLUGIN:-$(cd "$SCRIPT_DIR/../.." && pwd)/plugins/kickstart}"
 MAX_BUDGET="${MAX_BUDGET:-10}"
 mkdir -p "$LOGS"; cd "$DIR"
+# Without this a tester's own hooks and plugins steer the run; e.g. KICKSTART_E2E_ARGS="--setting-sources project,local"
+read -ra EXTRA <<< "${KICKSTART_E2E_ARGS:-}"
 RES=()
 [ "$N" != "1" ] && [ -f "$LOGS/sid.txt" ] && RES=(--resume "$(cat "$LOGS/sid.txt")")
 [ "$N" = "1" ] && rm -f "$LOGS"/turn*.jsonl "$LOGS/sid.txt"
 claude -p "$PROMPT" ${RES[@]+"${RES[@]}"} \
-  --plugin-dir "$PLUGIN" \
+  --plugin-dir "$PLUGIN" ${EXTRA[@]+"${EXTRA[@]}"} \
   --permission-mode acceptEdits \
   --allowedTools "WebSearch,WebFetch,Read,Write,Edit,Glob,Grep,Skill,Bash(date *),Bash(ls *),Bash(wc *),Bash(git ls-files *),Bash(git log *),Bash(git status *),Bash(git rev-parse *)" \
   --output-format stream-json --verbose --max-turns 80 --max-budget-usd "$MAX_BUDGET" \

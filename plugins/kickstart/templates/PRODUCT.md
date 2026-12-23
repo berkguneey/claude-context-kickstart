@@ -54,4 +54,4 @@ Other stakeholders: {{who is affected or must approve}}
 
 ## Open Questions
 
-- [ ] {{question}} (raised in discover, {{date}})
+- [ ] {{question}} (raised in kickoff, {{date}})

@@ -1,24 +1,18 @@
 # Domain research: arrive prepared, ask less
 
 A developer who says "a campaign management app" should not be asked what a
-campaign is, and should not get a thin document either. When a development
-prompt arrives, the plugin researches how systems of that kind work in the real
-world, by default, and drafts from the findings. Research proposes; the user
-decides.
+campaign is. When the user asks for research, the plugin reads up on how systems of
+that kind work in the real world and drafts from the findings. Research proposes;
+the user decides.
 
 ## When it runs
 
-- **By default, right after the intake in `kickoff`.** Say one line and start at
-  once, with no gate question: "Researching how systems like this usually work.
-  Only generic search terms go to the web, nothing about your project. Say 'skip
-  research' to stop."
-- Skip it only if the user already said not to research, or pasted their own
-  research, or no web tool is available. If web tools are unavailable or denied,
-  say so in one line, continue from background knowledge, and label everything
-  `(background, unsourced)`.
-- When `discover`, `constraints`, `architecture` or `spec` runs alone and no
-  dossier exists in the conversation or under `docs/research/`, run it with the
-  same one-line announcement.
+- **Only when the user asks** ("research this", "look up how others do it"), or when
+  the free-tier path needs a provider's current terms (ADR 0020).
+- Say one line before starting: only generic search terms go to the web, nothing
+  about their project, and "skip research" stops it.
+- If web tools are unavailable or denied, say so in one line, continue from
+  background knowledge, and label everything `(background, unsourced)`.
 - If a dossier already exists under `docs/research/`, read it and research only
   what is missing. Never redo it.
 
@@ -109,8 +103,8 @@ them; the user can allow them in their own permission settings.
    each at most 150 lines and written in English. Each has: method and limits
    (what was read in full, what came from summaries), findings with source links,
    what this means for the project (proposals, tagged), what the sources do not
-   say, and the open questions raised. Write them only after the usual summary and
-   confirmation (rule 5), as `status: draft`.
+   say, and the open questions raised. Write them only after the user has seen
+   what goes in and confirmed (rule 3), as `status: draft`.
 3. **Lean context documents.** `PRODUCT.md` and `CONSTRAINTS.md` are imported by
    `CLAUDE.md` in every session, so they carry only a short market-context and
    regulatory-topics section pointing at the dossier with

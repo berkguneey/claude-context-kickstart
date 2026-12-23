@@ -4,6 +4,55 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-23
+
+### Changed (breaking, ADR 0020)
+
+- Two plugins. `kickstart` keeps `kickoff`, `context-sync`, `spec`, `adr` and `claude-md`;
+  `plan`, `implement` and `mvp` moved to the `kickstart-build` add-on
+  (`/kickstart-build:plan`, `:implement`, `:mvp`).
+- `discover`, `constraints` and `architecture` are no longer skills. `kickoff` writes the
+  context documents in one message with one approval; `ARCHITECTURE.md` only when asked.
+- The approval message shows the exact text of each file, not a summary table. Assumed
+  lines stay marked `(assumed)`.
+- Web research runs only when asked.
+- `interview-rules.md` and `presence.md` are gone; every skill carries the same two short
+  blocks, and the validator fails when they differ.
+
+### Added
+
+- Brownfield kickoff states assumptions with evidence and what breaks if they are wrong.
+- `claude-md record` turns an observed agent mistake into one line; audit keeps a ledger
+  so no human-written instruction disappears silently.
+- A `Verified <date> against <commit>` line in `CLAUDE.md`; `context-sync` reports deleted
+  and renamed files and unbuilt criteria of approved specs.
+- Validator checks: size budgets, identical shared copies and rule blocks, and skill
+  names that no longer resolve.
+
+### Fixed
+
+- Secret guard: shell globs such as `.e*` no longer read secret files; `.envrc`,
+  `prod.env`-style files, `.git-credentials`, `.aws/credentials` and secrets held in
+  `*.tfvars` or `secrets*.yml` are covered; `git add` checks more than 500 files and
+  says when it runs out of time. No longer blocked: `find` on its own, `echo .env >>
+  .gitignore`, settings such as `token-ttl-seconds` and `token_url`, and public default
+  passwords.
+- The receipt hook stays quiet for other tools' documents.
+- `spec`, `adr`, `plan`, `claude-md` and `mvp` show the exact text, like `kickoff`;
+  references to removed skills and files are gone.
+- Found in a live run: `kickoff` chained shell commands that stop at a permission prompt,
+  wrote a `Verified` line with no commit, added an unshown open question after approval,
+  listed an ADR option nobody named, and wrote `CLAUDE.md` too early to get a receipt.
+- Secret guard: `git add` and `git commit <path>` now check the content they are about to
+  stage, so `git add x && git commit` can no longer carry a token past the hook.
+- Secret guard: stopped blocking `echo $PWD` and `$MAX_TOKENS`, search patterns such as
+  `grep ".env" .gitignore`, commit and pull request messages that mention `.env`,
+  `cp .env.example .env`, and settings such as `id-token: write` or `max_tokens: 4096`.
+- `claude-md` imports an existing `AGENTS.md` instead of silently replacing it.
+- `kickoff` records the `context-sync` baseline; the open-question count no longer needs
+  a shell pipe that the interview rules forbid.
+- Stale token and pack statements in the README.
+
 ## [0.2.3] - 2026-12-02
 
 ### Added

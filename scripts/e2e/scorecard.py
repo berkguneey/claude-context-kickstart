@@ -80,13 +80,15 @@ long_lists = [f"{os.path.basename(p)} {open_questions(p)}" for p in ctx if open_
 check("at most 8 open questions per document", not long_lists, "; ".join(long_lists), warn=True)
 
 dossiers = sorted(glob.glob(f"{project}/docs/research/*.md"))
-check("research dossiers on disk (4 or more)", len(dossiers) >= 4, f"{len(dossiers)} found", warn=True)
-check("a regulation dossier exists", any(re.search(r"regul|legal|compliance", os.path.basename(p) + front(p).get("topic", ""), re.I) for p in dossiers),
-      "unknown jurisdiction is not a reason to skip it", warn=True)
-check("dossiers state what was and was not read",
-      all("## Method and limits" in read(p) and "## What the sources do not say" in read(p) for p in dossiers) if dossiers else False)
+if dossiers:  # research is opt-in since 0.3.0
+    check("research dossiers on disk", len(dossiers) >= 1, f"{len(dossiers)} found", warn=True)
+    check("a regulation dossier exists", any(re.search(r"regul|legal|compliance", os.path.basename(p) + front(p).get("topic", ""), re.I) for p in dossiers),
+          "unknown jurisdiction is not a reason to skip it", warn=True)
+    check("dossiers state what was and was not read",
+          all("## Method and limits" in read(p) and "## What the sources do not say" in read(p) for p in dossiers) if dossiers else False)
 
-# ---- conversation
+    # ---- conversation
+
 turns = sorted(glob.glob(f"{logs}/turn*.jsonl"), key=lambda p: int(re.search(r"turn(\d+)", p).group(1)))
 if turns:
     searches = fetches = tagged = messages = 0
@@ -126,9 +128,9 @@ if turns:
             receipt_problems.append(f"{os.path.basename(tp)[:-6]} wrote {len(wrote)}, receipts {receipts}")
     check("receipt for every document written", not receipt_problems, "; ".join(receipt_problems))
     check("the message ending each turn starts with the tag", messages and tagged == messages, f"{tagged}/{messages}")
-    check("research searches (thorough minimum 12)", searches >= 12, f"{searches}", warn=True)
-    check("pages read (thorough minimum 6)", fetches >= 6, f"{fetches}", warn=True)
-    check("user replies for the whole project (target 8 or fewer)", len(turns) - 1 <= 8, f"{len(turns) - 1} replies after the first prompt", warn=True)
+    check("no web research unless a dossier was asked for", bool(dossiers) or not (searches or fetches),
+          f"{searches} searches, {fetches} pages")
+    check("user replies for the kickoff (target 2 or fewer)", len(turns) - 1 <= 2, f"{len(turns) - 1} replies after the first prompt", warn=True)
 else:
     check("turn logs found", False, f"nothing under {logs}", warn=True)
 

@@ -20,8 +20,8 @@ brief; not yet confirmed by a maintainer.
 - Each `SKILL.md` is at most 500 lines; detail goes in `references/`.
 - No secrets, personal data or machine-specific paths anywhere in the repo.
 - Skills never write without a confirmed summary and never overwrite files.
-- The plugin must work from the install cache: it can reference only files
-  inside `plugins/kickstart/`.
+- Each plugin must work from the install cache: it can reference only files
+  inside its own directory.
 
 ## Preferences
 

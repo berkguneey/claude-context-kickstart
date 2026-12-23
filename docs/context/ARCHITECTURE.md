@@ -1,7 +1,7 @@
 ---
 doc: architecture
 status: draft
-last-reviewed: 2026-12-01
+last-reviewed: 2026-12-23
 covers:
   - ".claude-plugin/**"
   - "plugins/**"
@@ -30,8 +30,9 @@ flowchart LR
 
 | Container | Responsibility | Tech | Owns |
 | :- | :- | :- | :- |
-| Marketplace manifest | lists the plugin | JSON | `.claude-plugin/marketplace.json` |
-| kickstart plugin | skills, rules, templates, stacks, local hooks and inventory script | Markdown, JSON, Python 3 | `plugins/kickstart/` |
+| Marketplace manifest | lists the plugins | JSON | `.claude-plugin/marketplace.json` |
+| kickstart plugin | context skills, templates, stacks, local hooks and inventory script | Markdown, JSON, Python 3 | `plugins/kickstart/` |
+| kickstart-build add-on | plan, implement and mvp skills with copies of the shared files | Markdown, JSON | `plugins/kickstart-build/` |
 | Validation script | repository checks | Python 3, stdlib | `scripts/validate` |
 | CI | runs the script and `claude plugin validate` | GitHub Actions | `.github/workflows/` |
 | Examples | fictional complete output | Markdown, YAML | `examples/` |
@@ -39,6 +40,8 @@ flowchart LR
 ```mermaid
 flowchart LR
   mp[marketplace.json] --> pl[plugins/kickstart]
+  mp --> bd[plugins/kickstart-build]
+  val --> bd
   pl --> sk[skills]
   sk --> rf[references]
   sk --> tp[templates]
@@ -53,7 +56,7 @@ flowchart LR
 ### Interview
 - Owns: question flow, confirmation protocol, open-question handling.
 - Never owns: project-specific content; that comes from the user's answers.
-- Hosted by: `skills/*/SKILL.md` and `references/interview-rules.md`.
+- Hosted by: the two binding blocks in every `SKILL.md` and `references/review-and-write.md`.
 
 ### Document model
 - Owns: templates, front matter, line budgets, numbering.
@@ -68,9 +71,9 @@ flowchart LR
 
 ### Kickoff
 1. `kickoff` detects greenfield or brownfield and the stack pack.
-2. It invokes `discover`, `constraints`, `architecture`, `claude-md` in order.
-3. Each phase interviews, shows a summary, and writes only after confirmation.
-4. `kickoff` updates `docs/context/.kickstart.json` after each confirmed write.
+2. In brownfield mode it reads the code and states assumptions with their evidence.
+3. One message carries at most three questions and the exact text of each file.
+4. After one "write" it creates the files and `docs/context/.kickstart.json`.
 
 ### Sync
 1. `context-sync` reads the last synced commit from the state file.
@@ -98,7 +101,7 @@ flowchart LR
 | 0007 | List book-derived rule skills as a pinned, optional plugin | proposed |
 | 0008 | Suggest model step-downs; never set or suggest a larger model | proposed |
 | 0009 | Activate from ordinary prompts, with a gate and a visible tag | proposed |
-| 0010 | Draft-first interviews with default domain research | proposed |
+| 0010 | Draft-first interviews with default domain research | superseded by 0020 |
 | 0011 | Documents in English, conversation in the user's language | accepted |
 | 0012 | One reply per phase; drafts until no open question remains | proposed |
 | 0013 | Ship a secret-guard hook | proposed |
@@ -108,6 +111,7 @@ flowchart LR
 | 0017 | Allow narrow local executables; no MCP servers, no network | proposed |
 | 0018 | Backend REST+SQL pack, feature contracts and implement skill | proposed |
 | 0019 | Organize stack packs by archetype and add shared data-modeling rules | proposed |
+| 0020 | A small core plugin, a build add-on, and a one-pass kickoff | proposed |
 
 ## Open Questions
 

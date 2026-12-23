@@ -58,4 +58,4 @@ Anything without all three columns is an Open Question below.
 
 ## Open Questions
 
-- [ ] {{question}} (raised in constraints, {{date}})
+- [ ] {{question}} (raised in kickoff, {{date}})

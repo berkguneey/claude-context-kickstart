@@ -6,11 +6,14 @@ without confirmation, and where a question was missing.
 
 ## Ground rules
 
-- The interview rules in `plugins/kickstart/references/interview-rules.md` are
-  the product. A change that weakens them (guessing, presenting a
+- The `Interview rules (binding)` block in every `SKILL.md` is the product. A change that weakens them (guessing, presenting a
   proposal as a decision, writing without confirmation, overwriting files) will not be merged.
-- Every `SKILL.md` stays under 500 lines and keeps its `## Interview rules
-  (binding)` section. Put detail in the skill's `references/`.
+- Every `SKILL.md` stays under 500 lines and carries the same two binding blocks;
+  change all of them together. Put detail in the skill's `references/`.
+- `plugins/kickstart` is the core and `plugins/kickstart-build` the add-on. A file both
+  need is copied, and `scripts/validate` fails when the copies differ.
+- The validator also enforces size budgets for what `kickoff` reads and for the
+  core skill descriptions.
 - Descriptions are trigger-oriented: say what the skill does and when to use it,
   with the phrases a user would actually type. No angle brackets in them.
 - All documents are in English; only `README.tr.md` is Turkish. `scripts/validate`
@@ -33,14 +36,14 @@ costs about 2 dollars) and say in the pull request what it showed.
 Try the plugin locally:
 
 ```bash
-claude --plugin-dir ./plugins/kickstart
+claude --plugin-dir ./plugins/kickstart --plugin-dir ./plugins/kickstart-build
 ```
 
 Edits to skills take effect at the next session start or with `/reload-plugins`.
 
 ## Adding a stack pack
 
-1. Copy `plugins/kickstart/stacks/generic.md`.
+1. Copy `plugins/kickstart/stacks/base.md`.
 2. Keep every section heading; `scripts/validate` checks them.
 3. Write prompts and checklists, not facts about the user's project. Defaults you
    recommend need a reason that can be stated from the project's own answers.
@@ -81,7 +84,7 @@ move the pin:
 `plugin.json` pins `version`, and Claude Code keeps every user on the cached copy
 of a pinned version until the string changes, however many commits are pushed.
 So any change users should receive needs two edits in the same pull request:
-bump `version` in `plugins/kickstart/.claude-plugin/plugin.json`, and give the
+bump `version` in both plugins' `.claude-plugin/plugin.json`, and give the
 top entry of `CHANGELOG.md` the same version. `scripts/validate` fails if they
 differ. Users then run `claude plugin update kickstart@context-kickstart` and
 restart their session.
